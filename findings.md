@@ -22,7 +22,7 @@
 
 #### 2. **Backend Architecture: Monolithic Route-Based Design**
 - **Archivo relevante:** [`/backend/app/routes.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/routes.py>)
-- **Observación:** 400+ líneas de un archivo principal que contiene modelos Pydantic, lógica de negocio y rutas API. Incluye funciones de mock generation (`generate_mock_movements`), filtrado, agregación y análisis.
+- **Observación:** ~391 líneas de un archivo principal que contiene modelos Pydantic, lógica de negocio y rutas API. Incluye funciones de mock generation (`generate_mock_movements`), filtrado, agregación y análisis.
 - **Patrón:** FastAPI sin separación entre modelos, servicios y controladores
 - **Riesgo:** Dificulta testing unitario, reutilización de lógica y mantenimiento a escala
 - **Regla Accionable:**
@@ -216,8 +216,8 @@
 #### 2. **Backend: Minimal Test Suite, No Fixtures**
 - **Archivo relevante:** [`/backend/tests/conftest.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/tests/conftest.py>)
 - **Observación:** 
-  - Solo 3 pruebas en `test_routes.py`
-  - No hay fixtures compartidas (ej: datos mock pre-generados)
+  - Actualmente **15 pruebas** en `test_routes.py` (solo caminos felices, 0% error coverage)
+  - `conftest.py` existe pero no define fixtures pytest (solo ajusta `sys.path`)
   - No hay tests para lógica de agregación (`summarize_movements`, `build_top_categories`)
 - **Riesgo:** Cambios en lógica de negocios no se verifican
 - **Regla Accionable:**
@@ -318,21 +318,12 @@
   - ✅ **Environment variables:** Crear `.env.example` con valores necesarios
   - ✅ **Troubleshooting:** "Port 5173 already in use?" → "Kill process: lsof -i :5173"
 
-#### 3. **TypeScript/ESLint Configuration: Not Leveraging Full Strictness**
-- **Archivo relevante:** Proyecto usa TypeScript pero no hay evidencia de `strict: true`
-- **Riesgo:** Tipos inseguros (`any`, implicit `any`) pueden introducir bugs
+#### 3. **TypeScript/ESLint Configuration: Now Using Strict Mode**
+- **Archivo relevante:** `tsconfig.app.json` y `tsconfig.node.json`
+- **Observación:** `strict: true` ya está habilitado (corregido recientemente). Sin errores de compilación.
+- **Riesgo (mitigado):** El modo estricto previene `any` implícitos y null checks inseguros.
 - **Regla Accionable:**
-  - ✅ **Validar tsconfig.json:**
-    ```json
-    {
-      "compilerOptions": {
-        "strict": true,
-        "noImplicitAny": true,
-        "strictNullChecks": true,
-        "strictFunctionTypes": true
-      }
-    }
-    ```
+  - ✅ **Mantener:** `strict: true` en ambos tsconfigs
   - ✅ **Linting:** ESLint con `@typescript-eslint/no-explicit-any`
   - ✅ **Pre-commit:** Usar `husky` + `lint-staged` para validar antes de commit
 
