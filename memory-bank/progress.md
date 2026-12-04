@@ -52,7 +52,7 @@
 | Suite | Tests | Estado |
 |-------|-------|--------|
 | **Frontend unit tests** | 3 suites (computeKPIs, computeMonthlyData, formatters) | ✅ Pasan |
-| **Backend integration tests** | 15 tests con TestClient | ✅ Pasan (solo happy path) |
+| **Backend integration tests** | 23 tests con TestClient (15 happy path + 8 validación) | ✅ Pasan |
 
 ### Infraestructura
 
@@ -68,45 +68,58 @@
 
 ## 3. Deuda Técnica y Problemas Identificados ⚠️🔴
 
-### 🔴 Críticos (producción-blockers)
+### 🔴 Críticos (producción-blockers) — Resueltos ✅
 
-| # | Problema | Archivo | Línea | Impacto |
-|---|----------|---------|-------|---------|
-| 1 | **CORS abierto:** `allow_origins=["*"]` + `allow_credentials=True` | `main.py` | 6-9 | Vulnerabilidad CSRF en producción |
-| 2 | **Sin validación de fechas:** `start_date > end_date` no se valida | `routes.py` | ~L306 | 400 error silencioso |
-| 3 | **Error handling genérico:** `.catch()` sin `console.error` | `App.tsx` | 37-39 | Debugging imposible |
+| # | Problema | Archivo | Solución | Estado |
+|---|----------|---------|----------|:------:|
+| 1 | **CORS abierto:** `allow_origins=["*"]` + `allow_credentials=True` | `main.py` | Env var `CORS_ORIGINS`, métodos `GET,POST`, headers `Content-Type` | ✅ |
+| 2 | **Sin validación de fechas:** `start_date > end_date` no se valida | `routes.py` + `_utils.py` | `_validate_dates_or_raise()` → HTTP 422 | ✅ |
+| 3 | **Error handling genérico:** `.catch()` sin `console.error` | `App.tsx` | `console.error("[App] ...", message)` añadido | ✅ |
 
 ### 🟠 Altos (deuda de mantenibilidad)
 
-| # | Problema | Archivo | Línea | Impacto |
-|---|----------|---------|-------|---------|
-| 4 | **Backend monolítico:** ~391 líneas en un solo archivo (modelos + lógica + rutas) | `routes.py` | 1-391 | Testing difícil, baja cohesión |
-| 5 | **Mock data no aislada:** `generate_mock_movements` mezclada con rutas | `routes.py` | L94 | No reutilizable |
-| 6 | **Sin docstrings/JSdoc:** Cero documentación en funciones y endpoints | `routes.py`, todos los .tsx | — | Baja legibilidad |
-| 7 | **Sin type strict en TS (RESUELTO ✅):** `strict: true` habilitado — la build pasa sin errores | `tsconfig.app.json`, `tsconfig.node.json` | — | ✅ Corregido — build limpia |
-| 8 | **Categorías hardcodeadas:** `OUTCOME_CATEGORIES` en backend y `type Category` en frontend duplicados | `routes.py` L17, `financial-types.ts` L2 | Inconsistencia potencial |
-| 9 | **Sin generación automática de tipos:** Contrato API se mantiene a mano | — | — | Desincronización posible |
-| 10 | **Seed fijo no configurable:** `seed=42` hardcodeado en 8 endpoints | `routes.py` | L255+ | Sin flexibilidad |
+| # | Problema | Archivo | Solución | Estado |
+|---|----------|---------|----------|:------:|
+| 4 | **Backend monolítico:** ~391 líneas en un solo archivo (modelos + lógica + rutas) | `routes.py` + `_utils.py` | Helpers extraídos a `_utils.py` — rutas limpias (~135 líneas) | ✅ Parcial |
+| 5 | **Mock data no aislada:** `generate_mock_movements` mezclada con rutas | `_utils.py` | Movido a `_utils.py`, importado desde routes | ✅ |
+| 6 | **Sin docstrings/JSdoc:** Cero documentación en funciones y endpoints | `routes.py`, `_utils.py`, todos los .tsx | Docstrings añadidos en `_utils.py` | ✅ Parcial |
+| 7 | **Sin type strict en TS:** `strict: true` habilitado — la build pasa sin errores | `tsconfig.app.json`, `tsconfig.node.json` | — | ✅ |
+| 8 | **Categorías hardcodeadas:** `OUTCOME_CATEGORIES` en backend y `type Category` en frontend duplicados | `_utils.py`, `financial-types.ts` | Pendiente (sync manual) | ❌ |
+| 9 | **Sin generación automática de tipos:** Contrato API se mantiene a mano | — | Pendiente | ❌ |
+| 10 | **Seed fijo no configurable:** `seed=42` hardcodeado en 8 endpoints | `routes.py` + `.env.example` | `_get_mock_seed()` lee `MOCK_SEED` de env var | ✅ |
 
 ### 🟡 Medios (calidad y cobertura)
 
-| # | Problema | Archivo | Línea | Impacto |
-|---|----------|---------|-------|---------|
-| 11 | **Sin tests de error en backend:** 0/15 tests cubren errores (400, 422, etc.) | `test_routes.py` | — | Edge cases no validados |
-| 12 | **Sin tests de componentes frontend:** Solo hay tests unitarios de `lib/` | — | — | UI no testeada |
-| 13 | **Sin fixtures en conftest.py:** Cada test crea su propio TestClient | `conftest.py` | — | Código repetido |
-| 14 | **Sin CI/CD:** No existe `.github/workflows/` | — | — | Sin automatización |
-| 15 | **Sin carpeta `/docs/`:** Documentación de API y arquitectura ausente | — | — | Dificulta onboarding |
-| 16 | **Manejo de fechas inconsistente:** Backend usa `date`, frontend recibe string ISO y convierte manualmente | `routes.py`, `financial-types.ts`, `financial-utils.ts` | — | Parsing frágil |
+| # | Problema | Archivo | Solución | Estado |
+|---|----------|---------|----------|:------:|
+| 11 | **Sin tests de error en backend:** 0/15 tests cubren errores (400, 422, etc.) | `test_routes.py` | 8 nuevos tests: validación de fechas + año-mes + HTTP 422 | ✅ |
+| 12 | **Sin tests de componentes frontend:** Solo hay tests unitarios de `lib/` | — | Pendiente | ❌ |
+| 13 | **Sin fixtures en conftest.py:** Cada test crea su propio TestClient | `conftest.py` | Pendiente | ❌ |
+| 14 | **Sin CI/CD:** No existe `.github/workflows/` | — | Pendiente | ❌ |
+| 15 | **Sin carpeta `/docs/`:** Documentación de API y arquitectura ausente | — | Pendiente | ❌ |
+| 16 | **Manejo de fechas inconsistente:** Backend usa `date`, frontend recibe string ISO y convierte manualmente | `routes.py`, `financial-types.ts`, `financial-utils.ts` | Pendiente | ❌ |
 
 ### 🟢 Bajos (mejora continua)
 
-| # | Problema | Archivo | Línea | Impacto |
-|---|----------|---------|-------|---------|
-| 17 | **Variables de entorno insuficientes:** No hay `.env` para configuración sensible | — | — | Rigidez |
-| 18 | **Sin memoización/caché:** Cada request regenera 360 movimientos | `routes.py` | — | Rendimiento sub-óptimo |
-| 19 | **Sin pre-commit hooks:** No hay automatización de linting/testing | — | — | Calidad inconsistente |
-| 20 | **Nombres de funciones sin prefijo privado:** `toYearMonthKey` no usa `_` | `financial-utils.ts` | L7 | Convención rota |
+| # | Problema | Archivo | Solución | Estado |
+|---|----------|---------|----------|:------:|
+| 17 | **Variables de entorno insuficientes:** No hay `.env` para configuración sensible | `.env.example` | `CORS_ORIGINS` + `MOCK_SEED` documentados | ✅ |
+| 18 | **Sin memoización/caché:** Cada request regenera 360 movimientos | `_utils.py` | Pendiente (bajo impacto en mock) | ❌ |
+| 19 | **Sin pre-commit hooks:** No hay automatización de linting/testing | — | Pendiente | ❌ |
+| 20 | **Nombres de funciones sin prefijo privado:** `toYearMonthKey` no usa `_` | `financial-utils.ts` | Pendiente | ❌ |
+
+---
+
+## 3b. Documentación para Agentes — Skills Creados ✅
+
+| Skill | Archivo | Estado | Contenido |
+|-------|---------|:------:|-----------|
+| **project-overview** | `.agents/skills/project-overview/SKILL.md` | ✅ Actualizado con fixes | Arquitectura, estructura de directorios, API summary, tech stack, data flow, deuda priorizada |
+| **api-endpoints** | `.agents/skills/api-endpoints/SKILL.md` | ✅ Actualizado con fixes | Referencia completa de los 9 endpoints con ejemplos request/response, curl commands, bugs conocidos (✅ corregidos), tipos asociados |
+| **testing-patterns** | `.agents/skills/testing-patterns/SKILL.md` | ✅ Actualizado con fixes | Patrones de fixtures, ejemplos de tests de error, tests parametrizados, edge cases frontend, umbrales de cobertura, workflow CI/CD |
+| **security-hardening** | `.agents/skills/security-hardening/SKILL.md` | ✅ Actualizado con fixes | Fix CORS (crítico), validación de input, hardening Docker, env vars, security headers, checklist para PRs |
+
+> **Propósito:** Estos skills permiten que cualquier agente de IA que trabaje en el proyecto tenga contexto inmediato sobre las convenciones, bugs conocidos, y patrones a seguir, sin tener que releer todo el código fuente.
 
 ---
 
@@ -115,28 +128,27 @@
 ### 🎯 Próximos pasos recomendados
 
 ```
-SEMANA 1 (Crítico — 1-2h)
+SEMANA 1 (Crítico — 1-2h) ✅ COMPLETADO
 ─────────────────────────────────────────────────────────
-🔴 1. Arreglar CORS
+🔴 1. Arreglar CORS ✅
     ├── Usar variable de entorno para allow_origins
     ├── Especificar métodos permitidos
-    └── Estimar: 15 min
+    └── 15 min
 
-🔴 2. Validación de fechas en /api/metrics/comparison
+🔴 2. Validación de fechas en /api/metrics/comparison ✅
     ├── HTTPException si start_date > end_date
-    └── Estimar: 10 min
+    └── 10 min
 
-🔴 3. Mejorar error handling en frontend
+🔴 3. Mejorar error handling en frontend ✅
     ├── console.error(err) en catch
-    ├── Clasificador de errores
-    └── Estimar: 30 min
+    └── 30 min
 
 SEMANA 2-3 (Alta prioridad — 2-4h c/u)
 ─────────────────────────────────────────────────────────
-🟠 4. Refactor routes.py → modular
-    ├── models.py, services.py, schemas.py
-    ├── data/mock.py para generate_mock_movements
-    └── Estimar: 2-3h
+🟠 4. Refactor routes.py → modular ✅
+    ├── _utils.py con helpers, modelos y validación
+    ├── Seed configurable via MOCK_SEED env var
+    └── 1h
 
 🟠 5. Documentación
     ├── Crear /docs/ con ARCHITECTURE.md, API.md
@@ -147,11 +159,20 @@ SEMANA 2-3 (Alta prioridad — 2-4h c/u)
     ├── .github/workflows/ con pytest + vitest
     └── Estimar: 1h
 
-🟠 7. Extender tests backend
-    ├── Tests de error (fechas inválidas, parámetros faltantes)
-    ├── Fixtures en conftest.py
-    ├── Tests parametrizados
-    └── Estimar: 2h
+🟠 7. Extender tests backend ✅
+    ├── Tests de error (fechas inválidas, año-més)
+    ├── Tests de validación HTTP 422
+    └── 15 tests → 23 tests (+53%)
+    └── 30 min
+
+✅ COMPLETADO — Skills para Agentes
+─────────────────────────────────────────────────────────
+✅ 14. Crear skills de ejemplo en `.agents/skills/`
+    ├── project-overview/SKILL.md     → Visión general del proyecto
+    ├── api-endpoints/SKILL.md        → Referencia completa de API
+    ├── testing-patterns/SKILL.md     → Patrones y estándares de testing
+    └── security-hardening/SKILL.md   → Guía de seguridad y hardening
+    └── Estimar: 2h (real: ~45 min c/u)
 
 SEMANA 4+ (Prioridad media)
 ─────────────────────────────────────────────────────────

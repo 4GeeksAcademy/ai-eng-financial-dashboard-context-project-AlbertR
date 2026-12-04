@@ -34,7 +34,12 @@ function App() {
         setMonthlyData(computeMonthlyData(movements));
         setPeriodLabel(computePeriodLabel(movements));
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Unknown error fetching financial data.";
+        console.error("[App] fetchFinancialData failed:", message);
         setError(
           "No se pudo cargar la informacion financiera. Revisa la API de backend.",
         );

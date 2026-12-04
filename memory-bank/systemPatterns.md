@@ -24,7 +24,8 @@
 │  └─────────┼──────────────────┘      └─────────────┼──────────────┘     │
 └────────────┼────────────────────────────────────────┼───────────────────┘
              │                                         │
-             ▼   HTTP Request                          ▼ generate_mock_movements(seed=42)
+             ▼   HTTP Request                          ▼ _utils.py
+                                                     ───► generate_mock_movements(seed=_get_mock_seed())
                                                      ───► 360 FinancialMovement objects
 ```
 
@@ -46,6 +47,10 @@ Navegador                     Frontend (Vite)              Backend (FastAPI)
     │                              │                            │
     │   GET /                      │                            │
     │─────────────────────────────►│                            │
+    │                              │                            │
+    │   ◄── index.html + main.tsx ─│                            │
+    │      main.tsx: createRoot()  │                            │
+    │      ─► monta <App />        │                            │
     │                              │                            │
     │                              │  GET /api/metrics          │
     │                              │───────────────────────────►│
@@ -152,34 +157,39 @@ ProfitPercentChart: LineChart (x=month, y=profitPercent)
 
 **Regla**: `lib/` nunca importa de `components/`. `components/` importa de `lib/`.
 
-### 3.2 Backend: Diseño Monolítico basado en Rutas
+### 3.2 Backend: Separación Parcial (Routes + Utils)
 
-Actualmente **no hay separación de capas**. Todo reside en `routes.py`:
+Se ha extraído la lógica de negocio a `_utils.py`. `routes.py` queda como controlador puro:
 
 ```
-routes.py (~391 líneas)
-├── Modelos Pydantic (6 clases)      ← debería ir a models.py / schemas.py
-│   ├── FinancialMovement
-│   ├── MetricsFacets
-│   ├── MetricsSummaryItem
-│   ├── TopCategoryItem
-│   ├── MetricsComparison
-│   └── MetricsAlert
+backend/app/
+├── __init__.py          (marca el paquete)
+├── main.py              (FastAPI app + CORS middleware + router)
+├── _utils.py            (lógica de negocio aislada)
+│   ├── Modelos Pydantic (6 clases)
+│   │   ├── FinancialMovement
+│   │   ├── MetricsFacets
+│   │   ├── MetricsSummaryItem
+│   │   ├── TopCategoryItem
+│   │   ├── MetricsComparison
+│   │   └── MetricsAlert
+│   ├── Lógica de negocio (11 funciones)
+│   │   ├── _year_for_month(), _build_movement()
+│   │   ├── generate_mock_movements()
+│   │   ├── filter_movements_by_date(), filter_movements()
+│   │   ├── ensure_chronological_order()
+│   │   ├── build_metrics_facets()
+│   │   ├── summarize_movements()
+│   │   ├── build_top_categories()
+│   │   ├── calculate_net_value()
+│   │   └── detect_outcome_alerts()
+│   └── Validación
+│       ├── validate_date_range()
+│       └── validate_year_month()
 │
-├── Lógica de negocio (11 funciones) ← debería ir a services.py
-│   ├── _year_for_month()
-│   ├── _build_movement()
-│   ├── generate_mock_movements()    ← debería ir a data/mock.py
-│   ├── filter_movements_by_date()
-│   ├── filter_movements()
-│   ├── ensure_chronological_order()
-│   ├── build_metrics_facets()
-│   ├── summarize_movements()
-│   ├── build_top_categories()
-│   ├── calculate_net_value()
-│   └── detect_outcome_alerts()
-│
-└── 9 Endpoints REST                  ← controladores/routes
+└── routes.py            (~60 líneas — solo controladores)
+    ├── _get_mock_seed()         (lee env var MOCK_SEED)
+    ├── _validate_dates_or_raise()  (HTTP 422 en fechas inválidas)
     ├── GET /health
     ├── GET /api/metrics
     ├── GET /api/metrics/b2b
@@ -240,7 +250,7 @@ Cada componente visual maneja cuatro estados posibles:
 ```
 
 - **Loading**: `Skeleton` components (efecto `animate-pulse` de Tailwind).
-- **Error**: Banner rojo con mensaje genérico (no clasifica el error).
+- **Error**: Banner rojo con mensaje genérico más `console.error()` con el error original para debugging.
 - **Data**: Render normal de cards y gráficos.
 - **Empty**: Los gráficos muestran "No data available to display".
 
@@ -255,7 +265,7 @@ Cada componente visual maneja cuatro estados posibles:
 | **Proxy Vite** | En desarrollo, Vite redirige `/api/*` a `http://backend:8000` | `vite.config.ts` |
 | **Fetch directo** | Si `VITE_API_BASE_URL` está definida, se usa como base URL | `App.tsx` L13 |
 | **Sin autenticación** | No hay headers de auth, API keys, ni tokens | — |
-| **CORS abierto** | `allow_origins=["*"]` con `allow_credentials=True` | `main.py` |
+| **CORS restringido** | `allow_origins` desde `CORS_ORIGINS` env var, métodos `GET,POST`, headers `Content-Type` | `main.py` |
 
 ### Contrato API (interfaz entre frontend y backend)
 

@@ -54,15 +54,17 @@ El README posiciona esto como un proyecto educativo de 4Geeks Academy para estud
 
 ## 4. Limitaciones actuales (deuda funcional)
 
-| Aspecto | Detalle | Evidencia |
-|---------|---------|-----------|
-| **Datos ficticios** | No hay conexión a base de datos ni API externa — todo es generado con `random.seed(42)` | `routes.py` L94 |
-| **Sin autenticación** | Cero middleware de auth, no hay usuarios ni sesiones | `main.py` |
-| **Mock fijo** | `seed=42` hardcodeado en todos los endpoints — no es configurable por request | `routes.py` (8 call sites) |
-| **Período fijo** | Los datos siempre representan el año completo anterior al actual | `_year_for_month()` |
-| **Sin caché** | Cada request regenera los 360 movimientos — sin memoización ni cache | `routes.py` |
-| **UI informativa** | Solo lectura — no permite crear/editar/eliminar movimientos | `App.tsx` |
-| **Sin exportación** | No hay opción de descargar datos (CSV, PDF, etc.) | — |
+| Aspecto | Detalle | Evidencia | Estado |
+|---------|---------|-----------|:------:|
+| **Datos ficticios** | No hay conexión a base de datos ni API externa — todo es generado con `random.seed` | `_utils.py` | ❌ |
+| **Sin autenticación** | Cero middleware de auth, no hay usuarios ni sesiones | `main.py` | ❌ |
+| **Seed configurable** | `MOCK_SEED` vía env var con default 42 | `routes.py` `_get_mock_seed()` | ✅ |
+| **CORS restringido** | `allow_origins` por env var, métodos `GET,POST`, headers `Content-Type` | `main.py` | ✅ |
+| **Validación fechas** | `start_date > end_date` → HTTP 422 | `routes.py` `_validate_dates_or_raise()` | ✅ |
+| **Período fijo** | Los datos siempre representan el año completo anterior al actual | `_utils.py` `_year_for_month()` | ❌ |
+| **Sin caché** | Cada request regenera los 360 movimientos — sin memoización ni cache | `_utils.py` | ❌ |
+| **UI informativa** | Solo lectura — no permite crear/editar/eliminar movimientos | `App.tsx` | ❌ |
+| **Sin exportación** | No hay opción de descargar datos (CSV, PDF, etc.) | — | ❌ |
 
 ## 5. Stack de funcionalidades por capa
 
@@ -77,21 +79,24 @@ El README posiciona esto como un proyecto educativo de 4Geeks Academy para estud
 │  lib/ → financial-utils.ts (lógica de negocio)       │
 │  lib/ → financial-types.ts (contrato de datos)       │
 ├─────────────────────────────────────────────────────┤
-│              VITE PROXY (/api → backend:8000)       │
+│  VITE PROXY (/api → http://backend:8000)            │
+│  └─ changeOrigin: true                              │
 ├─────────────────────────────────────────────────────┤
 │                  BACKEND (FastAPI)                   │
-│  routes.py (9 endpoints + modelos + lógica)         │
-│  └─ generate_mock_movements(seed=42) → 360 records  │
-│  main.py (CORS abierto + include_router)            │
+│  _utils.py (modelos + lógica + validación)          │
+│  routes.py (9 endpoints — solo controladores)       │
+│  └─ generate_mock_movements(seed=_get_mock_seed())  │
+│      → 360 records desde MOCK_SEED env var          │
+│  main.py (CORS restringido + include_router)        │
 └─────────────────────────────────────────────────────┘
 ```
 
 ## 6. Flujo de usuario (happy path)
 
 1. Usuario abre `http://localhost:5173`.
-2. Frontend carga `main.tsx` → monta `App.tsx`.
+2. `main.tsx` monta `<App />` en el elemento `#root` mediante `createRoot`.
 3. `App.tsx` ejecuta `fetchFinancialData()` → GET `/api/metrics` (Vite proxy → backend:8000).
-4. Backend recibe request → ejecuta `generate_mock_movements(seed=42)` → 360 movimientos → filtra (sin filtros = todos) → responde JSON.
+4. Backend recibe request → ejecuta `generate_mock_movements(seed=_get_mock_seed())` → 360 movimientos → filtra (sin filtros = todos) → responde JSON.
 5. Frontend recibe JSON → `computeKPIs(movements)` + `computeMonthlyData(movements)` + `computePeriodLabel(movements)`.
 6. Se renderizan los 4 componentes con datos reales.
 7. Usuario visualiza KPI cards y gráficos de líneas.

@@ -3,7 +3,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routes import filter_movements_by_date, generate_mock_movements
+from app._utils import filter_movements_by_date, generate_mock_movements, validate_date_range, validate_year_month
 
 
 client = TestClient(app)
@@ -187,3 +187,66 @@ def test_metrics_alerts_returns_anomaly_candidates():
             "baseline_average",
             "increase_ratio",
         }
+
+
+# ---------------------------------------------------------------------------
+# Validation tests
+# ---------------------------------------------------------------------------
+
+
+def test_validate_date_range_rejects_invalid_order():
+    error = validate_date_range(
+        date(2025, 6, 1),   # start after end
+        date(2025, 3, 1),
+    )
+    assert error is not None
+    assert "start_date" in error and "end_date" in error
+
+
+def test_validate_date_range_accepts_none():
+    assert validate_date_range(None, None) is None
+    assert validate_date_range(date(2025, 1, 1), None) is None
+    assert validate_date_range(None, date(2025, 12, 31)) is None
+
+
+def test_validate_date_range_accepts_valid_order():
+    assert validate_date_range(
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+    ) is None
+
+
+def test_validate_date_range_accepts_same_day():
+    assert validate_date_range(
+        date(2025, 6, 15),
+        date(2025, 6, 15),
+    ) is None
+
+
+def test_validate_year_month_accepts_valid():
+    assert validate_year_month("2025-01") is None
+    assert validate_year_month("2024-12") is None
+    assert validate_year_month("2026-03") is None
+
+
+def test_validate_year_month_rejects_invalid():
+    for bad in ["2025-13", "2025-00", "2025-1", "20251", "abc", "", "2025 01"]:
+        error = validate_year_month(bad)
+        assert error is not None, f"Expected error for '{bad}'"
+
+
+def test_metrics_endpoint_returns_422_for_invalid_date_range():
+    response = client.get(
+        "/api/metrics",
+        params={"start_date": "2025-06-01", "end_date": "2025-03-01"},
+    )
+    assert response.status_code == 422
+    assert "start_date" in response.json()["detail"].lower()
+
+
+def test_comparison_endpoint_returns_422_for_invalid_date_range():
+    response = client.get(
+        "/api/metrics/comparison",
+        params={"start_date": "2025-06-01", "end_date": "2025-03-01"},
+    )
+    assert response.status_code == 422

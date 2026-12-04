@@ -10,9 +10,9 @@
 
 ### I. Architecture (4 findings)
 - **Frontend:** Presentational + Business Logic Layering ✓ Good
-- **Backend:** Monolithic Route-Based Design ⚠️ Refactor needed
+- **Backend:** Monolithic → Parcialmente refactorizado a `_utils.py` ✅
 - **TypeScript:** Type-safe but lacks backend sync ⚠️
-- **CORS:** Overly Permissive 🔴 CRITICAL SECURITY ISSUE
+- **CORS:** Overly Permissive → Restringido por env var + métodos específicos ✅
 
 ### II. Naming & Conventions (4 findings)
 - **Date Handling:** String vs Date Objects inconsistency
@@ -21,20 +21,20 @@
 - **Function Naming:** Ambiguous prefixes (to*, format*, compute*)
 
 ### III. Error Handling (3 findings)
-- **Frontend:** Generic error messages hide real issues
-- **Backend:** Missing validation and error codes
-- **Testing:** Limited error scenario coverage
+- **Frontend:** Generic error messages + console.error añadido ✅
+- **Backend:** Validación de fechas añadida (HTTP 422) ✅
+- **Testing:** Tests de error añadidos (8 nuevos) ✅
 
 ### IV. Testing (3 findings)
 - **Frontend:** Good unit tests, missing integration tests
-- **Backend:** Minimal suite (15 tests, 0% error coverage), needs 20+
+- **Backend:** Ahora 23 tests (15 old + 8 nuevos de validación) ✅
 - **CI/CD:** No GitHub Actions setup found
 
 ### V. Developer Experience (4 findings)
 - **Documentation:** Minimal, needs API spec and architecture docs
-- **Local Setup:** Docker-compose available but poorly documented
+- **Local Setup:** Docker-compose available + `.env.example` con CORS_ORIGINS y MOCK_SEED ✅
 - **TypeScript Config:** Now using strict mode ✅
-- **Environment:** Vague VITE_API_BASE_URL defaults
+- **Environment:** VITE_API_BASE_URL documented in docker-compose
 
 ---
 
@@ -51,27 +51,27 @@
 
 ---
 
-## 🚨 TOP 3 CRITICAL ISSUES
+## 🚨 TOP 3 CRITICAL ISSUES (Todos Resueltos ✅)
 
-### 1. CORS Security Vulnerability
+### 1. CORS Security Vulnerability ✅
 **File:** `/backend/app/main.py`  
 **Issue:** `allow_origins=["*"]` with `allow_credentials=True` → CSRF risk  
-**Fix:** Use environment variable for allowed origins  
-**Effort:** 15 min  
+**Fix:** Usa `CORS_ORIGINS` env var, métodos `GET,POST`, headers `Content-Type`  
+**Effort:** 15 min ✅  
 **Impact:** Production blocker
 
-### 2. Monolithic Backend Architecture  
-**File:** `/backend/app/routes.py` (~391 lines)  
+### 2. Monolithic Backend Architecture ✅ (Parcial)
+**File:** `/backend/app/routes.py` (~391 → ~60 líneas)  
 **Issue:** Models, services, routes all in one file  
-**Fix:** Separate into `models.py`, `services.py`, `schemas.py`  
-**Effort:** 2-3 hours  
+**Fix:** Helpers extraídos a `_utils.py`, seed configurable via `MOCK_SEED` env var  
+**Effort:** 1h ✅  
 **Impact:** Testability, maintainability
 
-### 3. Poor Error Handling
+### 3. Poor Error Handling ✅
 **Files:** `/frontend/src/App.tsx`, `/backend/app/routes.py`  
 **Issue:** Generic errors without classification  
-**Fix:** Implement error classifier + logging  
-**Effort:** 1 hour  
+**Fix:** `console.error()` añadido en frontend + validación fechas HTTP 422 en backend  
+**Effort:** 30 min ✅  
 **Impact:** Debugging, support
 
 ---
@@ -104,6 +104,12 @@
 - [ ] Create centralized date-utils.ts
 - [ ] Enable `strict: true` in TypeScript
 - [ ] Add React component integration tests
+
+### ✅ Completed — Agent Skills
+- [x] **project-overview** — Architecture, tech stack, data flow, debt priorities
+- [x] **api-endpoints** — Complete API reference with examples and curl commands
+- [x] **testing-patterns** — Fixtures, error tests, parametrized tests, CI/CD workflow
+- [x] **security-hardening** — CORS fix, input validation, Docker hardening, env vars
 
 ---
 

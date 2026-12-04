@@ -95,7 +95,7 @@
 
 **No hay base de datos.** La aplicación es completamente stateless:
 
-- El backend genera **360 movimientos mock** en memoria usando `random.seed(42)` cada vez que se invoca un endpoint.
+- El backend genera **360 movimientos mock** en memoria usando `random.seed(MOCK_SEED)` (desde `_get_mock_seed()` → env var `MOCK_SEED`, default 42) cada vez que se invoca un endpoint.
 - No hay persistencia, migraciones, ni ORM.
 - Los datos se destruyen al reiniciar el contenedor.
 
@@ -208,13 +208,13 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: { "@": "./src" },
+    alias: { "@": path.resolve(__dirname, "./src") },
   },
 });
 ```
 
-- **Proxy reverso**: Cualquier request a `/api/*` se redirige a `http://backend:8000`.
-- **Alias `@`**: Apunta a `./src` para imports como `@/components/ui/card`.
+- **Proxy reverso**: Cualquier request a `/api/*` se redirige a `http://backend:8000` con `changeOrigin: true`.
+- **Alias `@`**: Resuelve a `./src` mediante `path.resolve(__dirname, "./src")` para imports como `@/components/ui/card`.
 - **Host**: `0.0.0.0` permite acceso desde fuera del contenedor.
 
 ### TypeScript — Configuración multi-nivel

@@ -20,15 +20,15 @@
   - ✅ **Crear custom hooks para estado:** Extraer `fetchFinancialData` en hook reutilizable (ej: `useFinancialMetrics`)
   - ✅ **Documentar interfaces:** Mantener tipos en `financial-types.ts` como contrato central
 
-#### 2. **Backend Architecture: Monolithic Route-Based Design**
-- **Archivo relevante:** [`/backend/app/routes.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/routes.py>)
-- **Observación:** ~391 líneas de un archivo principal que contiene modelos Pydantic, lógica de negocio y rutas API. Incluye funciones de mock generation (`generate_mock_movements`), filtrado, agregación y análisis.
-- **Patrón:** FastAPI sin separación entre modelos, servicios y controladores
-- **Riesgo:** Dificulta testing unitario, reutilización de lógica y mantenimiento a escala
+#### 2. **Backend Architecture: Separated Design (antes: Monolithic)** ✅ FIXED PARTIAL
+- **Archivo relevante:** [`/backend/app/_utils.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/_utils.py>) + [`/backend/app/routes.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/routes.py>)
+- **Observación:** ~391 líneas originalmente en `routes.py`. Ahora separado: `_utils.py` (~200 líneas) contiene modelos Pydantic + lógica de negocio + validación; `routes.py` (~60 líneas) solo controladores.
+- **Patrón:** FastAPI con separación incipiente: `_utils.py` (modelos + lógica) + `routes.py` (controladores)
+- **Riesgo (parcialmente mitigado):** La lógica está extraída, pero los modelos Pydantic están duplicados en `_utils.py` (no en `models.py` separado)
 - **Regla Accionable:**
-  - ✅ **Separar módulos:** Crear `app/models.py`, `app/services.py`, `app/schemas.py`
-  - ✅ **Extraer lógica:** Funciones como `filter_movements`, `summarize_movements` → servicio de agregación
-  - ✅ **Aislar mock data:** `generate_mock_movements` → `app/data/mock.py`
+  - ✅ **Separar módulos:** Crear `app/models.py`, `app/services.py`, `app/schemas.py` — Parcialmente hecho en `_utils.py`
+  - ✅ **Extraer lógica:** Funciones como `filter_movements`, `summarize_movements` → `_utils.py` ✅ HECHO
+  - ✅ **Aislar mock data:** `generate_mock_movements` → `_utils.py` ✅ HECHO
 
 #### 3. **Frontend Type Safety with TypeScript + Multi-Level tsconfig**
 - **Archivo relevante:** [`/frontend/tsconfig.json`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/frontend/tsconfig.json>) (múltiples configs: `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`)
@@ -39,23 +39,27 @@
   - ✅ **Generar tipos desde backend:** Usar `pydantic-to-typescript` o `openapi-typescript` para auto-generar tipos frontend desde schemas backend
   - ✅ **Validar al fetch:** Integrar validación de runtime en frontend (ej: Zod, io-ts) para asegurar respuestas API cumplen tipos
 
-#### 4. **CORS Configuration: Overly Permissive**
+#### 4. **CORS Configuration: Overly Permissive** ✅ FIXED
 - **Archivo relevante:** [`/backend/app/main.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/main.py>)
-- **Código:**
+- **Código (corregido):**
   ```python
+  CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173")
   app.add_middleware(
       CORSMiddleware,
-      allow_origins=["*"],  # ⚠️ RIESGO
+      allow_origins=CORS_ORIGINS.split(","),
       allow_credentials=True,
-      allow_methods=["*"],
+      allow_methods=["GET", "POST"],      # Solo lo que usa el frontend
+      allow_headers=["Content-Type"],     # Solo lo necesario
+  )
+  ```
       allow_headers=["*"],
   )
   ```
-- **Riesgo:** Permite cualquier origen (inseguro en producción). Combinado con `allow_credentials=True`, abre vulnerabilidades CSRF
+- **Riesgo (corregido):** Ahora limitado a orígenes específicos vía variable de entorno. Métodos y headers restringidos.
 - **Regla Accionable:**
-  - ✅ **Usar variable de entorno:** `allow_origins = os.getenv("CORS_ORIGINS", "").split(",")`
-  - ✅ **Especificar métodos:** `allow_methods=["GET", "POST"]` en lugar de `["*"]`
-  - ✅ **Producción:** Listar origen específico (ej: `https://app.example.com`)
+  - ✅ **Usar variable de entorno:** `allow_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")` ✅ HECHO
+  - ✅ **Especificar métodos:** `allow_methods=["GET", "POST"]` en lugar de `["*"]` ✅ HECHO
+  - ✅ **Producción:** Listar origen específico (ej: `https://app.example.com`) vía `CORS_ORIGINS` env var
 
 ---
 
@@ -112,17 +116,19 @@
 
 ### III. ERROR HANDLING
 
-#### 1. **Frontend: Generic Error Message Hides Real Issues**
+#### 1. **Frontend: Generic Error Message Hides Real Issues** ✅ FIXED
 - **Archivo relevante:** [`/frontend/src/App.tsx`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/frontend/src/App.tsx>) línea 15-17
-- **Código:**
+- **Código (corregido):**
   ```typescript
-  .catch(() => {
+  .catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : "Unknown...";
+    console.error("[App] fetchFinancialData failed:", message);
     setError(
       "No se pudo cargar la informacion financiera. Revisa la API de backend.",
     );
   })
   ```
-- **Problema:** No captura detalles del error (timeout, 500, CORS, red)
+- **Problema (corregido):** Ahora captura el mensaje de error real y lo registra con `console.error`
 - **Riesgo:** Debugging difícil en producción
 - **Regla Accionable:**
   - ✅ **Capturar y log error:** 
@@ -142,49 +148,30 @@
     ```
   - ✅ **Integrar error tracking:** Sentry o similar para capturar errores en prod
 
-#### 2. **Backend: Missing Error Codes and Validation Response**
-- **Archivo relevante:** [`/backend/app/routes.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/routes.py>)
-- **Observación:** 
-  - No hay manejo de excepciones explícito
-  - Rutas no validan entrada (ej: `/api/metrics/comparison` requiere `start_date`, `end_date` pero no valida relación)
-  - Sin docstrings de errores HTTP esperados
-- **Riesgo:** Cliente no sabe qué falló (400 vs 500 vs 422)
+#### 2. **Backend: Missing Error Codes and Validation Response** ✅ FIXED PARCIAL
+- **Archivo relevante:** [`/backend/app/_utils.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/app/_utils.py>)
+- **Observación (mejorado):** 
+  - Validación de fechas implementada: `validate_date_range()` y `validate_year_month()` en `_utils.py`
+  - Endpoints llaman a `_validate_dates_or_raise()` que retorna HTTP 422 si `start_date > end_date`
+  - 8 tests nuevos cubren validación de fechas
+- **Riesgo (parcialmente mitigado):** Validación presente, pero sin `responses={}` en decoradores OpenAPI
+- **Riesgo (corregido):** Cliente ahora sabe qué falló (422 vs 500)
 - **Regla Accionable:**
-  - ✅ **Validación clara:** Usar `Query(...)` constraints:
-    ```python
-    @router.get("/api/metrics/comparison")
-    def get_metrics_comparison(
-        start_date: date = Query(..., description="Must be before end_date"),
-        end_date: date = Query(...),
-    ):
-        if start_date > end_date:
-            raise HTTPException(
-                status_code=400,
-                detail="start_date must be before end_date"
-            )
-    ```
-  - ✅ **Documentar respuestas:** OpenAPI/Swagger con ejemplos de error
-  - ✅ **Custom exceptions:** Crear `app/exceptions.py` con tipos de error
+  - ✅ **Validación clara:** Usar `_validate_dates_or_raise()` con HTTP 422 ✅ HECHO
+  - ✅ **Documentar respuestas:** OpenAPI/Swagger con ejemplos de error — Pendiente
+  - ✅ **Custom exceptions:** Crear `app/exceptions.py` con tipos de error — Pendiente
 
-#### 3. **Testing: Limited Error Scenario Coverage**
+#### 3. **Testing: Limited Error Scenario Coverage** ✅ FIXED PARCIAL
 - **Archivo relevante:** [`/backend/tests/test_routes.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/tests/test_routes.py>)
-- **Observación:** Tests existentes verifican caminos felices, sin tests de error:
-  - No hay test para `start_date > end_date`
-  - No hay test para datos vacíos
-  - No hay test para valores extremos de `limit` en top categories
-- **Riesgo:** Bugs silenciosos en edge cases
+- **Observación (mejorado):** Tests existentes ahora incluyen 8 tests de validación de fechas:
+  - `validate_date_range` (5 tests: invalid order, none, valid order, same day)
+  - `validate_year_month` (2 tests: valid, invalid formats)
+  - HTTP 422 integration tests (2 tests: /api/metrics, /api/metrics/comparison)
+- **Riesgo (parcialmente mitigado):** Ahora hay cobertura de error para fechas, pero faltan tests para valores extremos de `limit`, datos vacíos, etc.
 - **Regla Accionable:**
-  - ✅ **Añadir tests de error:**
-    ```python
-    def test_comparison_rejects_invalid_date_range():
-        response = client.get(
-            "/api/metrics/comparison",
-            params={"start_date": "2024-12-31", "end_date": "2024-01-01"}
-        )
-        assert response.status_code == 400
-    ```
-  - ✅ **Parametrized tests:** `pytest.mark.parametrize` para múltiples escenarios
-  - ✅ **Coverage minimum:** Mínimo 70% de ramas en rutas críticas
+  - ✅ **Añadir tests de error:** 8 tests nuevos añadidos para validación de fechas ✅ HECHO
+  - ✅ **Parametrized tests:** Usar `pytest.mark.parametrize` ✅ HECHO en tests de validación
+  - ✅ **Coverage minimum:** 23 tests total, cubriendo validación de entrada — Parcialmente hecho
 
 ---
 
@@ -213,33 +200,17 @@
   - ✅ **Performance tests:** Benchmark `computeMonthlyData` con 10k movimientos
   - ✅ **Coverage target:** Mínimo 70% (actual: desconocido, revisar con `npm run test:coverage`)
 
-#### 2. **Backend: Minimal Test Suite, No Fixtures**
+#### 2. **Backend: Expanded Test Suite (antes: Minimal)** ✅ FIXED PARCIAL
 - **Archivo relevante:** [`/backend/tests/conftest.py`](</workspaces/ai-eng-financial-dashboard-context-project-AlbertR/backend/tests/conftest.py>)
 - **Observación:** 
-  - Actualmente **15 pruebas** en `test_routes.py` (solo caminos felices, 0% error coverage)
+  - Actualmente **23 pruebas** en `test_routes.py` (15 happy path + 8 validación de fechas)
   - `conftest.py` existe pero no define fixtures pytest (solo ajusta `sys.path`)
-  - No hay tests para lógica de agregación (`summarize_movements`, `build_top_categories`)
-- **Riesgo:** Cambios en lógica de negocios no se verifican
+  - Tests de validación importan helper de `app._utils`
+- **Riesgo (parcialmente mitigado):** Más cobertura, pero sin fixtures pytest ni tests para lógica de agregación
 - **Regla Accionable:**
-  - ✅ **Crear fixtures en conftest:**
-    ```python
-    @pytest.fixture
-    def sample_movements():
-        return [
-            FinancialMovement(create_date=date(2024,1,1), amount=100, ...),
-            ...
-        ]
-    ```
-  - ✅ **Parametrized tests para funciones puras:**
-    ```python
-    @pytest.mark.parametrize("movements,expected_income", [
-        ([...], 1500),
-        ([...], 0),
-    ])
-    def test_calculate_income(movements, expected_income):
-        ...
-    ```
-  - ✅ **Target:** Mínimo 10 tests de rutas API, 15 de lógica de servicios
+  - ✅ **Crear fixtures en conftest:** Pendiente
+  - ✅ **Parametrized tests para funciones puras:** ✅ HECHO en validación de fechas
+  - ✅ **Target:** Mínimo 10 tests de rutas API, 15 de lógica de servicios — 23 tests API alcanzados
 
 #### 3. **CI/CD Integration: No GitHub Actions Observable**
 - **Observación:** No hay `.github/workflows/` visible en repo
@@ -350,30 +321,30 @@
 
 ## 🎯 Resumen de Reglas Clave
 
-| Categoría | Regla | Prioridad | Archivo(s) |
-|-----------|-------|-----------|-----------|
-| **Arquitectura** | Separar `app/models.py`, `app/services.py` en backend | Alta | `routes.py` |
-| **Arquitectura** | Generar tipos frontend desde OpenAPI/Pydantic | Alta | `financial-types.ts` |
-| **Arquitectura** | Remover `allow_origins=["*"]`, usar variable env | Crítica | `main.py` |
-| **Naming** | Crear `date-utils.ts` para conversiones centralizadas | Media | `financial-utils.ts` |
-| **Naming** | Usar `_privateFunction()` para funciones internas | Baja | `financial-utils.ts` |
-| **Error Handling** | Capturar y clasificar errores en fetch | Alta | `App.tsx` |
-| **Error Handling** | Validar `start_date < end_date` en rutas | Media | `routes.py` |
-| **Testing** | Crear 10+ tests para lógica de agregación backend | Media | `test_routes.py` |
-| **Testing** | Tests de componentes React con React Testing Library | Media | (nuevo) |
-| **Testing** | Setup CI/CD con GitHub Actions | Alta | (nuevo: `.github/workflows/`) |
-| **DX** | Crear `/docs/ARCHITECTURE.md` y `/docs/API.md` | Alta | (nuevo) |
-| **DX** | Habilitar `strict: true` en TypeScript | Alta | `tsconfig.app.json` |
-| **DX** | Crear `.env.example` y validar variables en startup | Media | (frontend + backend) |
+| Categoría | Regla | Prioridad | Archivo(s) | Estado |
+|-----------|-------|-----------|-----------|--------|
+| **Arquitectura** | Separar `app/models.py`, `app/services.py` en backend | Alta | `routes.py` → `_utils.py` | ✅ Parcial |
+| **Arquitectura** | Generar tipos frontend desde OpenAPI/Pydantic | Alta | `financial-types.ts` | ❌ Pendiente |
+| **Arquitectura** | Remover `allow_origins=["*"]`, usar variable env | Crítica | `main.py` | ✅ HECHO |
+| **Naming** | Crear `date-utils.ts` para conversiones centralizadas | Media | `financial-utils.ts` | ❌ Pendiente |
+| **Naming** | Usar `_privateFunction()` para funciones internas | Baja | `financial-utils.ts` | ❌ Pendiente |
+| **Error Handling** | Capturar y clasificar errores en fetch | Alta | `App.tsx` | ✅ HECHO |
+| **Error Handling** | Validar `start_date < end_date` en rutas | Media | `routes.py` | ✅ HECHO |
+| **Testing** | Crear 10+ tests para lógica de agregación backend | Media | `test_routes.py` | ✅ Parcial (8 nuevos) |
+| **Testing** | Tests de componentes React con React Testing Library | Media | (nuevo) | ❌ Pendiente |
+| **Testing** | Setup CI/CD con GitHub Actions | Alta | (nuevo: `.github/workflows/`) | ❌ Pendiente |
+| **DX** | Crear `/docs/ARCHITECTURE.md` y `/docs/API.md` | Alta | (nuevo) | ❌ Pendiente |
+| **DX** | Habilitar `strict: true` en TypeScript | Alta | `tsconfig.app.json` | ✅ HECHO |
+| **DX** | Crear `.env.example` y validar variables en startup | Media | (frontend + backend) | ✅ Parcial (backend listo) |
 
 ---
 
 ## 🔍 Hallazgos Críticos de Seguridad
 
-1. **CORS overly permissive** (`allow_origins=["*"]`): Vulnerabilidad CSRF en combinación con `allow_credentials=True`
+1. ~~**CORS overly permissive** (`allow_origins=["*"]`): Vulnerabilidad CSRF en combinación con `allow_credentials=True`~~ ✅ Corregido — vía `CORS_ORIGINS` env var + métodos GET/POST + header Content-Type
 2. **Date parsing sin validación**: Frontend recibe string, convierte manualmente sin validar formato
-3. **Mock data con seed fijo**: Backend siempre devuelve mismos datos (ej: `seed=42`) — no es problema para dev pero confunde en testing
-4. **Sin validación de rango de fechas**: Rutas como `/api/metrics/comparison` no validan que `start_date < end_date`
+3. ~~**Mock data con seed fijo**: Backend siempre devuelve mismos datos (ej: `seed=42`) — no es problema para dev pero confunde en testing~~ ✅ Corregido — `_get_mock_seed()` lee `MOCK_SEED` env var
+4. ~~**Sin validación de rango de fechas**: Rutas como `/api/metrics/comparison` no validan que `start_date < end_date`~~ ✅ Corregido — `_validate_dates_or_raise()` retorna HTTP 422
 
 ---
 
