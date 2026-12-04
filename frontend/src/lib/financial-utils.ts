@@ -78,3 +78,44 @@ export function formatCurrency(value: number): string {
 export function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }
+
+/**
+ * Compute a human-readable period label from an array of movements.
+ * Examples: "Dec 2025 - Nov 2026" or "2025 — Full Year" if all months are present.
+ */
+export function computePeriodLabel(movements: FinancialMovement[]): string {
+  if (movements.length === 0) return "No data";
+
+  const dates = movements.map((m) => new Date(m.create_date));
+  const minDate = new Date(Math.min(...dates.map((d) => d.getTime())));
+  const maxDate = new Date(Math.max(...dates.map((d) => d.getTime())));
+
+  const startYear = minDate.getFullYear();
+  const endYear = maxDate.getFullYear();
+
+  const startMonth = minDate.getMonth();
+  const endMonth = maxDate.getMonth();
+
+  // If same year and covers January to December → "YYYY — Full Year"
+  const coversAllMonths =
+    startYear === endYear &&
+    startMonth === 0 &&
+    endMonth === 11 &&
+    movements.length >= 360;
+
+  if (coversAllMonths) {
+    return `${startYear} — Full Year`;
+  }
+
+  // Otherwise "Mon YYYY - Mon YYYY"
+  const fmtOptions: Intl.DateTimeFormatOptions = {
+    month: "short",
+    year: "numeric",
+  };
+  const startLabel = minDate.toLocaleDateString("en-US", fmtOptions);
+  const endLabel = maxDate.toLocaleDateString("en-US", fmtOptions);
+
+  if (startLabel === endLabel) return startLabel;
+
+  return `${startLabel} - ${endLabel}`;
+}
