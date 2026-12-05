@@ -69,7 +69,7 @@ def client():
 @pytest.fixture
 def sample_movements():
     """Tres movimientos representativos para tests de agregación/lógica."""
-    from app.routes import FinancialMovement
+    from app._utils import FinancialMovement
 
     return [
         FinancialMovement(
@@ -99,8 +99,8 @@ def sample_movements():
 @pytest.fixture
 def full_year_movements():
     """360 movimientos mock (semilla fija) para tests de integración."""
-    from app.routes import generate_mock_movements
-    return generate_mock_movements(seed=42)
+    from app._utils import generate_mock_movements
+    return generate_mock_movements(seed=42)  # seed explícito para tests
 ```
 
 **Regla:** Todo test que use `TestClient` o datos mock debe usar las fixtures, no crearlos inline.
@@ -114,7 +114,7 @@ Testean que la API responde correctamente en el camino feliz.
 ```python
 # backend/tests/test_routes.py
 from datetime import date
-from app.routes import filter_movements_by_date, generate_mock_movements
+from app._utils import filter_movements_by_date, generate_mock_movements
 
 
 class TestHealthEndpoint:
@@ -278,7 +278,7 @@ class TestFilterMovements:
     def test_filter_by_date_various_scenarios(
         self, full_year_movements, start_date, end_date, expected_count
     ):
-        from app.routes import filter_movements_by_date
+        from app._utils import filter_movements_by_date
 
         filtered = filter_movements_by_date(
             full_year_movements, start_date, end_date
@@ -307,7 +307,7 @@ class TestBuildTopCategories:
     def test_top_categories_limit(
         self, full_year_movements, operation_type, limit, expected_max_length
     ):
-        from app.routes import build_top_categories
+        from app._utils import build_top_categories
 
         result = build_top_categories(
             full_year_movements, operation_type, limit
@@ -333,7 +333,7 @@ class TestSummarizeMovements:
     def test_summary_key_format(
         self, full_year_movements, group_by, expected_keys
     ):
-        from app.routes import summarize_movements
+        from app._utils import summarize_movements
 
         result = summarize_movements(full_year_movements, group_by)
         periods = [item.period for item in result]
@@ -371,14 +371,14 @@ class TestGenerateMockMovements:
 
     def test_deterministic_with_same_seed(self):
         """Misma semilla → mismos datos."""
-        from app.routes import generate_mock_movements
+        from app._utils import generate_mock_movements
         batch1 = generate_mock_movements(seed=42)
         batch2 = generate_mock_movements(seed=42)
         assert batch1 == batch2
 
     def test_different_seed_different_data(self):
         """Semillas diferentes → datos diferentes."""
-        from app.routes import generate_mock_movements
+        from app._utils import generate_mock_movements
         batch1 = generate_mock_movements(seed=42)
         batch2 = generate_mock_movements(seed=99)
         assert batch1 != batch2
@@ -388,13 +388,13 @@ class TestFilterMovementsByDate:
     """Tests para filter_movements_by_date"""
 
     def test_no_filters_returns_all(self, full_year_movements):
-        from app.routes import filter_movements_by_date
+        from app._utils import filter_movements_by_date
 
         result = filter_movements_by_date(full_year_movements, None, None)
         assert len(result) == 360
 
     def test_filters_by_single_day(self, full_year_movements):
-        from app.routes import filter_movements_by_date
+        from app._utils import filter_movements_by_date
 
         target = full_year_movements[0].create_date
         result = filter_movements_by_date(full_year_movements, target, target)
@@ -763,7 +763,7 @@ cd frontend && npx vitest run src/lib/financial-utils.test.ts
 
 ## Referencias
 
-- `backend/tests/test_routes.py` — Tests actuales (15 tests, happy path)
+- `backend/tests/test_routes.py` — Tests actuales (23 tests: 15 happy path + 8 validación)
 - `backend/tests/conftest.py` — Config (sin fixtures aún)
 - `frontend/src/lib/financial-utils.test.ts` — Tests frontend existentes (modelo)
 - `findings.md` — Hallazgos sobre testing (secciones III.3, IV.1, IV.2)

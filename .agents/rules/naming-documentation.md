@@ -72,7 +72,7 @@ export interface MonthlyDataPoint { ... }                // Descriptivo + DataPo
 | `fetch*` | Llamadas HTTP/API | `fetchFinancialData()` → `Promise<FinancialMovement[]>` |
 | `parse*` | Parsing de strings | `parseMovementDate("2024-12-03")` → `Date` |
 | `build*` | Construcción de objetos | `_buildMovement(month, prob, today)` → `FinancialMovement` |
-| `generate*` | Generación de datos | `generate_mock_movements(seed=42)` → `list[FinancialMovement]` |
+| `generate*` | Generación de datos | `generate_mock_movements(seed)` → `list[FinancialMovement]` (seed desde `_get_mock_seed()`) |
 | `filter*` | Filtrado de colecciones | `filter_movements(movements, start_date, end_date)` |
 | `summarize*` | Agregación/resumen | `summarize_movements(movements, group_by="month")` |
 | `_*` (underscore) | Función privada/interna | `_toYearMonthKey()`, `_buildMovement()` |
@@ -154,7 +154,7 @@ def filter_movements(
 
     Examples
     --------
-    >>> movements = generate_mock_movements(seed=42)
+    >>> movements = generate_mock_movements()  # seed=_get_mock_seed()
     >>> filtered = filter_movements(movements, date(2024, 6, 1), date(2024, 6, 30))
     >>> len(filtered)
     30

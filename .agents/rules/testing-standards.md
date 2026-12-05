@@ -261,7 +261,7 @@ docker compose run --rm frontend npm run test:coverage
 - **Un test por concepto**: cada `it()` o `def test_()` verifica una sola aserción lógica
 - **Nombres descriptivos**: `test_comparison_rejects_invalid_date_range` explica qué prueba
 - **No depender de otros tests**: cada test debe poder correr de forma aislada
-- **Usar datos deterministas**: `seed=42` para mock data (estándar del proyecto)
+- **Usar datos deterministas**: semilla configurable vía `MOCK_SEED` env var (`_get_mock_seed()`, default 42)
 - **No hardcodear valores mágicos**: usar constantes o fixtures
 
 ---

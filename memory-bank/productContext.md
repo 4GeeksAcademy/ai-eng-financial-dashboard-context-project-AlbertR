@@ -7,7 +7,7 @@
 
 ## 1. ¿Qué hace la aplicación?
 
-Es un **dashboard financiero (panel de métricas)** que genera datos mock aleatorios pero deterministas (semilla fija `seed=42`) para visualizar **ingresos/egresos** de un año completo. No consume una base de datos real ni una API externa; todo el dato es sintético.
+Es un **dashboard financiero (panel de métricas)** que genera datos mock aleatorios pero deterministas (semilla configurable vía `MOCK_SEED` env var, default `42`) para visualizar **ingresos/egresos** de un año completo. No consume una base de datos real ni una API externa; todo el dato es sintético.
 
 ## 2. Funcionalidad principal
 
@@ -24,8 +24,8 @@ Es un **dashboard financiero (panel de métricas)** que genera datos mock aleato
   - `GET /api/metrics/alerts` → Alertas de gasto anómalo en un período respecto a la media histórica.
 
 - **Modelos Pydantic**: `FinancialMovement`, `MetricsFacets`, `MetricsSummaryItem`, `TopCategoryItem`, `MetricsComparison`, `MetricsAlert`.
-- **Generación de datos**: `generate_mock_movements(seed=42)` produce **360 movimientos** (30 por mes × 12 meses) con valores pseudoaleatorios deterministas.
-- **Backend tests**: 15 tests con `pytest` + `TestClient` que cubren todos los endpoints (solo caminos felices).
+- **Generación de datos**: `generate_mock_movements(seed)` con semilla desde `_get_mock_seed()` (lee `MOCK_SEED` env var, default 42) produce **360 movimientos** (30 por mes × 12 meses) con valores pseudoaleatorios deterministas.
+- **Backend tests**: 23 tests con `pytest` + `TestClient` (15 happy path + 8 validación de fechas).
 
 ### Frontend (Interfaz React + TypeScript)
 - **Punto de entrada**: `main.tsx` monta `<App />` en el elemento `#root`.

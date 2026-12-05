@@ -260,11 +260,12 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 │   ├── requirements.txt
 │   └── app/
 │       ├── __init__.py
-│       ├── main.py          # FastAPI app + CORS + router
-│       ├── routes.py        # 9 endpoints + modelos + lógica (391 líneas)
+│       ├── main.py          # FastAPI app + CORS via env var + router
+│       ├── _utils.py        # Modelos Pydantic + lógica negocio + validación (~200 líneas)
+│       ├── routes.py        # 9 endpoints (controladores puros, ~60 líneas)
 │   ├── tests/
 │   │   ├── conftest.py      # Ajuste de sys.path
-│   │   └── test_routes.py   # 15 tests (solo happy path)
+│   │   └── test_routes.py   # 23 tests (15 happy path + 8 validación)
 ├── frontend/
 │   ├── Dockerfile
 │   ├── package.json

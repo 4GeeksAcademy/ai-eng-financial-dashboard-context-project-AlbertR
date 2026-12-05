@@ -152,17 +152,17 @@ Navegador → Frontend:5173
 
 ---
 
-## Deudas Técnicas Prioritarias (Diciembre 2026)
+## Deudas Técnicas (Diciembre 2026 — Estado Actual)
 
-| # | Problema | Archivo | Prioridad |
-|---|----------|---------|-----------|
-| 1 | CORS abierto (`["*"]` + `allow_credentials=True`) | `main.py` | 🔴 Crítico |
-| 2 | Sin validación `start_date > end_date` | `routes.py` | 🟠 Alto |
-| 3 | Error handling genérico sin console.error | `App.tsx` | 🟠 Alto |
-| 4 | Backend monolítico (~391 líneas) | `routes.py` | 🟠 Alto |
-| 5 | Sin tests de error (0/15) | `test_routes.py` | 🟡 Medio |
-| 6 | Sin carpeta `/docs/` | raíz | 🟡 Medio |
-| 7 | Sin CI/CD (GitHub Actions) | — | 🟠 Alto |
+| # | Problema | Archivo | Prioridad | Estado |
+|---|----------|---------|-----------|--------|
+| 1 | CORS abierto (`["*"]` + `allow_credentials=True`) | ~~`main.py`~~ → ✅ Corregido: `CORS_ORIGINS` env var | ~~🔴 Crítico~~ | ✅ Resuelto |
+| 2 | Sin validación `start_date > end_date` | ~~`routes.py`~~ → ✅ Corregido: `validate_date_range()` en `_utils.py` | ~~🟠 Alto~~ | ✅ Resuelto |
+| 3 | Error handling genérico sin console.error | `App.tsx` | 🟠 Alto | 🔴 Pendiente |
+| 4 | Backend monolítico (~391 líneas) | ~~`routes.py`~~ → ✅ Refactorizado: `_utils.py` (~200 líneas) + `routes.py` (~60 líneas) | ~~🟠 Alto~~ | ✅ Resuelto |
+| 5 | Sin tests de error (0/15) | ~~`test_routes.py`~~ → ✅ **8 tests de validación** (23 totales) | ~~🟡 Medio~~ | ✅ Resuelto |
+| 6 | Sin carpeta `/docs/` | raíz | 🟡 Medio | 🔴 Pendiente |
+| 7 | Sin CI/CD (GitHub Actions) | — | 🟠 Alto | 🔴 Pendiente |
 
 > Para detalles completos, ver `findings.md`, `ANALYSIS_SUMMARY.md` y las reglas en `.agents/rules/`.
 

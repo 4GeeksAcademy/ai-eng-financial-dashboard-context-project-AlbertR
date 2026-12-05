@@ -145,16 +145,26 @@ services:
 
 ### 6. Mock Data con Seed Determinista
 
-El backend usa `seed=42` para generar datos mock deterministas:
+El backend usa semilla determinista para generar datos mock:
 
 ```python
-# backend/app/routes.py
-generate_mock_movements(seed=42)  # ✅ Determinista — mismos datos cada vez
+# backend/app/_utils.py
+def _get_mock_seed() -> int:
+    """Lee MOCK_SEED env var, default 42."""
+    return int(os.getenv("MOCK_SEED", "42"))
+
+def generate_mock_movements(seed: int | None = None) -> list[FinancialMovement]:
+    seed = seed or _get_mock_seed()
+    ...
 ```
 
-**Esto es correcto para desarrollo, pero considerar:**
+**✅ Corregido:**
+- Semilla configurable vía `MOCK_SEED` env var
+- Documentado en `backend/.env.example`
+- Backward compatible (default 42)
+
+**Consideraciones:**
 - En producción, reemplazar con datos reales (base de datos)
-- Si se mantiene mock, permitir cambiar seed vía variable de entorno: `MOCK_SEED=42`
 - Documentar que los datos mock no representan datos reales de clientes
 
 ### 7. Headers de Seguridad HTTP (Futuro)
@@ -206,12 +216,12 @@ def get_metrics_comparison(
 
 | # | Riesgo | Archivo | Prioridad | Solución |
 |---|--------|---------|-----------|----------|
-| 1 | CORS `allow_origins=["*"]` + `allow_credentials=True` | `backend/app/main.py` | 🔴 Crítico | Usar variable de entorno |
-| 2 | Sin validación de `start_date` vs `end_date` | `backend/app/routes.py` | 🟠 Alto | Añadir validación con HTTP 400 |
+| 1 | CORS `allow_origins=["*"]` + `allow_credentials=True` | ~~`backend/app/main.py`~~ → ✅ Corregido: `CORS_ORIGINS` env var | 🔴 ~~Crítico~~ → ✅ Resuelto |
+| 2 | Sin validación de `start_date` vs `end_date` | ~~`backend/app/routes.py`~~ → ✅ Corregido: `validate_date_range()` en `_utils.py` | 🟠 ~~Alto~~ → ✅ Resuelto |
 | 3 | `VITE_API_BASE_URL` default vacío | `frontend/src/App.tsx` | 🟠 Alto | Validar en startup |
 | 4 | Puerto debug (5678) expuesto siempre | `docker-compose.yml` | 🟡 Medio | Perfil de compose o condicional |
-| 5 | Mock data sin documentación de propósito | `backend/app/routes.py` | 🟢 Bajo | Documentar que es solo para dev |
-| 6 | Sin `.env.example` en frontend/backend | (ambos) | 🟡 Medio | Crear archivos `.env.example` |
+| 5 | Mock data sin documentación de propósito | ~~`backend/app/routes.py`~~ → ✅ Documentado en `_utils.py` | 🟢 ~~Bajo~~ → ✅ Resuelto |
+| 6 | Sin `.env.example` en frontend/backend | ~~(ambos)~~ → ✅ Creado `backend/.env.example` | 🟡 ~~Medio~~ → ✅ Resuelto |
 
 ---
 *Basado en hallazgos de `findings.md` (I.4 — CORS crítico, V.4 — VITE_API_BASE_URL, V.2 — Docker) y código verificado en `backend/app/main.py`, `frontend/src/App.tsx`, `docker-compose.yml`.*

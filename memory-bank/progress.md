@@ -45,7 +45,7 @@
 | `GET /api/metrics/alerts` | ✅ Alertas de gasto anómalo | `routes.py` L342 |
 | `GET /api/metrics/b2b` | ✅ Solo movimientos B2B | `routes.py` L362 |
 | `GET /api/metrics/b2c` | ✅ Solo movimientos B2C | `routes.py` L378 |
-| **Generación mock (seed=42)** | ✅ 360 movimientos deterministas | `routes.py` L94-112 |
+| **Generación mock (seed configurable)** | ✅ 360 movimientos deterministas | `_utils.py` vía `_get_mock_seed()` |
 
 ### Testing
 
@@ -213,9 +213,9 @@ SEMANA 4+ (Prioridad media)
 | **Archivos analizados** | 20+ (frontend + backend) |
 | **Hallazgos totales** | 18 (4 arquitectura, 4 naming, 3 error handling, 3 testing, 4 DX) |
 | **Reglas accionables generadas** | 50+ |
-| **Código backend** | ~391 líneas (routes.py) + ~15 líneas (main.py) |
+| **Código backend** | ~200 líneas (_utils.py) + ~60 líneas (routes.py) + ~15 líneas (main.py) |
 | **Código frontend** | ~570 líneas (componentes + App.tsx) + ~225 líneas (lib) |
-| **Tests backend** | 15 (0% error coverage) |
+| **Tests backend** | 23 (15 happy path + 8 validación de errores) |
 | **Tests frontend** | 3 suites (100% unit, 0% component) |
 | **Cobertura estimada** | ~60% backend (solo caminos felices), ~40% frontend |
 | **Esfuerzo de implementación** | 25-35 horas total para saldar deuda técnica |

@@ -133,7 +133,7 @@ VITE_API_BASE_URL=http://localhost:8000
 El endpoint `GET /api/metrics/comparison` requiere `start_date` y `end_date` pero **no valida** que `start_date <= end_date`. Si se invierten las fechas, el "período anterior" se calcula incorrectamente y el usuario recibe datos engañosos sin ningún error.
 
 ```python
-# routes.py — Código ACTUAL (sin validación)
+# routes.py — Código original (sin validación)
 @router.get("/api/metrics/comparison", response_model=MetricsComparison)
 def get_metrics_comparison(
     start_date: date = Query(...),       # ⚠️ Usuario pasa "2024-12-31"
@@ -145,33 +145,53 @@ def get_metrics_comparison(
     ...
 ```
 
-### El Fix
+### El Fix Aplicado
+
+Se movió la validación a `_utils.py` como funciones reutilizables:
 
 ```python
-# routes.py — Validación AÑADIDA
-from fastapi import APIRouter, HTTPException, Query  # HTTPException ya importado?
-
-@router.get("/api/metrics/comparison", response_model=MetricsComparison)
-def get_metrics_comparison(
-    start_date: date = Query(..., description="Start date (inclusive, YYYY-MM-DD)"),
-    end_date: date = Query(..., description="End date (inclusive, YYYY-MM-DD)"),
-    business_type: BusinessType | None = Query(default=None),
-) -> MetricsComparison:
-    # ✅ VALIDACIÓN
-    if start_date > end_date:
+# backend/app/_utils.py — Validación centralizada
+def validate_date_range(start_date: date | None, end_date: date | None) -> None:
+    """Valida que start_date <= end_date. HTTP 400 si no."""
+    if start_date and end_date and start_date > end_date:
         raise HTTPException(
             status_code=400,
             detail="start_date must be before or equal to end_date",
         )
 
-    movements = generate_mock_movements(seed=42)
-    # ... resto de la lógica igual ...
+def validate_year_month(year: int, month: int) -> None:
+    """Valida que mes esté entre 1 y 12. HTTP 422 si no."""
+    if month < 1 or month > 12:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid month: {month}. Must be between 1 and 12",
+        )
+```
+
+Los endpoints en `routes.py` ahora llaman a estas funciones en lugar de tener la validación inline.
+
+```python
+# routes.py — El endpoint llama a validate_date_range
+from app._utils import validate_date_range, generate_mock_movements
+
+@router.get("/api/metrics/comparison", response_model=MetricsComparison)
+def get_metrics_comparison(
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    business_type: BusinessType | None = Query(default=None),
+) -> MetricsComparison:
+    validate_date_range(start_date, end_date)  # ✅ Validación delegada
+    movements = generate_mock_movements()
+    # ... resto de la lógica ...
 ```
 
 ### Mismo patrón para otros endpoints con fechas
 
 ```python
-# Función helper reusable (propuesta para services.py o un nuevo validation.py)
+# backend/app/_utils.py — Funciones helper reutilizables
+from fastapi import HTTPException
+from datetime import date
+
 def validate_date_range(start_date: date | None, end_date: date | None) -> None:
     """Validate that start_date <= end_date if both are provided."""
     if start_date is not None and end_date is not None and start_date > end_date:

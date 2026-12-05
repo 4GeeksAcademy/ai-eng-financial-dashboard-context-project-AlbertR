@@ -56,7 +56,7 @@ Navegador                     Frontend (Vite)              Backend (FastAPI)
     │                              │───────────────────────────►│
     │                              │                            │
     │                              │    generate_mock_movements │
-    │                              │    (seed=42)               │
+    │                              │    (seed=_get_mock_seed())│
     │                              │    ─► 360 movs crudos      │
     │                              │                            │
     │                              │    filter_movements(       │
@@ -282,30 +282,34 @@ GET /api/metrics → FinancialMovement[]
 
 ## 7. Generación de Datos Mock
 
+La semilla se obtiene de `_get_mock_seed()` que lee `MOCK_SEED` del entorno (default `42`):
+
 ```
-generate_mock_movements(seed=42)
+_get_mock_seed() → int (del env MOCK_SEED, default 42)
 │
-├── random.seed(42)  ← determinista
-│
-├── Para cada mes (1..12):
-│   ├── income_probability = random.uniform(0.45, 0.7)
-│   └── 30 movimientos por mes:
-│       ├── operation_type: "income" (si random < income_prob)
-│       │   └── category: "sales" (90%) o "others" (10%)
-│       │   └── amount: uniform(800, 12000)
-│       └── "outcome" (si no)
-│           └── category: random de OUTCOME_CATEGORIES
-│           └── amount: uniform(500, 9000)
-│       └── business_type: "B2B" (55%) o "B2C" (45%)
-│
-└── 360 movimientos ordenados por fecha
+├── generate_mock_movements(seed) ← determinista
+│   │
+│   ├── random.seed(seed)  ← determinista
+│   │
+│   ├── Para cada mes (1..12):
+│   │   ├── income_probability = random.uniform(0.45, 0.7)
+│   │   └── 30 movimientos por mes:
+│   │       ├── operation_type: "income" (si random < income_prob)
+│   │       │   └── category: "sales" (90%) o "others" (10%)
+│   │       │   └── amount: uniform(800, 12000)
+│   │       └── "outcome" (si no)
+│   │           └── category: random de OUTCOME_CATEGORIES
+│   │           └── amount: uniform(500, 9000)
+│   │       └── business_type: "B2B" (55%) o "B2C" (45%)
+│   │
+│   └── 360 movimientos ordenados por fecha
 ```
 
-### Semilla fija (`seed=42`)
+### Semilla configurable (`MOCK_SEED` env var)
 
-- 8 endpoints diferentes llaman a `generate_mock_movements(seed=42)`.
+- `_get_mock_seed()` se llama en cada endpoint.
 - Cada llamada **regenera** los 360 movimientos desde cero.
-- La semilla fija garantiza datos idénticos entre llamadas y entornos.
+- La semilla garantiza datos idénticos entre llamadas y entornos para un mismo valor.
 
 ---
 

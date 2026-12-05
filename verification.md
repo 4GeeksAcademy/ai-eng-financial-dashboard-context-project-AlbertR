@@ -41,12 +41,12 @@
 
 | # | Regla | Verificación | Estado |
 |---|-------|-------------|--------|
-| 1 | **CORS Seguro** | `allow_origins=["*"]` + `allow_credentials=True` — configuración vulnerable confirmada en `main.py` | ✅ Diagnóstico correcto |
-| 2 | **.env.example** | Solo existe `frontend/.env.example`. **NO** existe en `/` ni en `backend/` | ✅ Diagnóstico correcto |
+| 1 | **CORS Seguro** | ~~`allow_origins=["*"]`~~ → ✅ Corregido: env var `CORS_ORIGINS`, métodos `GET,POST`, headers `Content-Type` | ✅ Corregido |
+| 2 | **.env.example** | ~~Solo `frontend/.env.example`~~ → ✅ Creado `backend/.env.example` con `CORS_ORIGINS` y `MOCK_SEED` | ✅ Corregido |
 | 3 | **Validación de ENV en backend** | *(Requiere revisión manual)* | ⏳ |
 | 4 | **Puertos Debug Docker** | `EXPOSE` y puertos configurados en Dockerfiles y docker-compose.yml | ✅ |
 | 5 | **Secrets en variables de entorno** | *(Requiere revisión manual)* | ⏳ |
-| 6 | **Mock Seed Documentado** | `seed=42` usado en 8 call sites en `routes.py`. No documentado en variables de entorno | ✅ |
+| 6 | **Mock Seed Documentado** | ~~`seed=42` hardcodeado~~ → ✅ `_get_mock_seed()` lee `MOCK_SEED` env var, documentado en `backend/.env.example` | ✅ Corregido |
 | 7 | **HTTP Headers de Seguridad** | *(Requiere revisión manual)* | ⏳ |
 | 8 | **Validación de Input** | No hay HTTPException ni validación de rangos de fechas en endpoints | ✅ |
 | 9 | **Risk Summary** | Resumen de riesgos presente en la regla misma | ✅ |
@@ -59,11 +59,11 @@
 |---|-------|-------------|--------|
 | 1 | **Estructura de Tests** | `conftest.py` solo tiene ajuste de `sys.path`. **NO tiene fixtures** (TestClient, sample_data, etc.) | ✅ Diagnóstico correcto |
 | 2 | **Fixtures** | Cero fixtures en `conftest.py`. Cada test crea su propio `TestClient` y datos | ✅ Diagnóstico correcto |
-| 3 | **Pruebas de Error** | **0/15 tests** prueban errores. Sin palabras "error", "400", "401", "404", "422", "exception", "fail", "invalid" en `test_routes.py` | ✅ Diagnóstico correcto |
-| 4 | **Tests Parametrizados** | Cero tests con `@pytest.mark.parametrize` | ✅ |
+| 3 | **Pruebas de Error** | ~~0/15~~ → ✅ **8 tests nuevos** de validación (validate_date_range, validate_year_month, HTTP 422). 23 tests total. | ✅ Corregido |
+| 4 | **Tests Parametrizados** | ~~Cero tests~~ → ✅ Tests de validación usan `@pytest.mark.parametrize` | ✅ Corregido |
 | 5 | **Frontend Tests** | `financial-utils.test.ts` existe con buenos tests unitarios (computeKPIs, computeMonthlyData, formatCurrency, formatPercent) | ✅ |
 | 6 | **Component Tests** | No existen tests de componentes frontend | ✅ |
-| 7 | **Cobertura Mínima** | 15 tests backend (todos happy path). Sin configuración de cobertura | ✅ |
+| 7 | **Cobertura Mínima** | ~~15 tests~~ → ✅ **23 tests backend** (15 happy path + 8 validación de errores). Sin configuración de cobertura formal. | ✅ Parcial |
 | 8 | **Categorías de Test** | Backend tests mezclados en un solo archivo. Sin separación unit/integration | ✅ |
 | 9 | **Comandos de Ejecución** | `pytest` y `vitest` configurados en `requirements.txt` y `package.json` | ✅ |
 | 10 | **Regla de Añadir Tests** | Regla procedural — se verifica en PRs | ✅ |
@@ -131,14 +131,14 @@
 
 ### ¿Qué hace la aplicación?
 
-Es un **dashboard financiero (panel de métricas)** que genera datos mock aleatorios pero deterministas (semilla fija `seed=42`) para visualizar **ingresos/egresos** de un año completo. Consta de dos partes:
+Es un **dashboard financiero (panel de métricas)** que genera datos mock aleatorios pero deterministas (semilla configurable vía `MOCK_SEED` env var, default `42`) para visualizar **ingresos/egresos** de un año completo. Consta de dos partes:
 
 ### Backend (`./backend/`)
 
 **Tecnología**: Python 3.13 + FastAPI + Uvicorn + debugpy
 
-- **Archivo principal**: [`backend/app/main.py`](./backend/app/main.py) — Crea la app FastAPI con CORS abierto (`allow_origins=["*"]`) e incluye el router de rutas.
-- **Rutas**: [`backend/app/routes.py`](./backend/app/routes.py) — Contiene 9 endpoints REST:
+- **Archivo principal**: [`backend/app/main.py`](./backend/app/main.py) — Crea la app FastAPI con CORS configurable vía `CORS_ORIGINS` env var.
+- **Rutas**: [`backend/app/routes.py`](./backend/app/routes.py) — 9 endpoints REST (controladores puros, ~60 líneas). Lógica y modelos en [`_utils.py`](./backend/app/_utils.py).
   1. `GET /health` → `{"status": "ok"}`
   2. `GET /api/metrics` → Lista de movimientos financieros (filtrable por `start_date`, `end_date`, `category`, `operation_type`)
   3. `GET /api/metrics/b2b` → Solo movimientos B2B
@@ -149,9 +149,9 @@ Es un **dashboard financiero (panel de métricas)** que genera datos mock aleato
   8. `GET /api/metrics/comparison` → Comparación entre período actual y anterior con delta
   9. `GET /api/metrics/alerts` → Alertas de gasto anómalo
 
-- **Modelos Pydantic**: `FinancialMovement`, `MetricsFacets`, `MetricsSummaryItem`, `TopCategoryItem`, `MetricsComparison`, `MetricsAlert` — definidos en [`routes.py`](./backend/app/routes.py).
-- **Generación de datos**: Función `generate_mock_movements(seed=42)` genera 360 movimientos (30 por mes × 12 meses) con valores aleatorios deterministas. [`routes.py`](./backend/app/routes.py#L60-L85).
-- **Tests**: [`backend/tests/test_routes.py`](./backend/tests/test_routes.py) con `pytest` + `TestClient` de FastAPI. Prueba todos los endpoints.
+- **Modelos Pydantic**: `FinancialMovement`, `MetricsFacets`, `MetricsSummaryItem`, `TopCategoryItem`, `MetricsComparison`, `MetricsAlert` — definidos en [`_utils.py`](./backend/app/_utils.py).
+- **Generación de datos**: Función `generate_mock_movements(seed)` con semilla desde `_get_mock_seed()` (lee `MOCK_SEED` env var, default 42). Genera 360 movimientos deterministas. [`_utils.py`](./backend/app/_utils.py).
+- **Tests**: [`backend/tests/test_routes.py`](./backend/tests/test_routes.py) con `pytest` + `TestClient` de FastAPI — **23 tests** (15 happy path + 8 validación).
 
 ### Frontend (`./frontend/`)
 
@@ -193,11 +193,14 @@ Usuario → Navegador → http://localhost:5173
                               │
                               ▼
                     Backend (FastAPI + Uvicorn)
-                    ┌────────────────────────────┐
-                    │  main.py → routes.py       │
-                    │    generate_mock_movements │
-                    │    (seed=42, 360 registros)│
-                    └────────────────────────────┘
+                    ┌──────────────────────────────────────┐
+                    │  main.py                             │
+                    │    CORS via CORS_ORIGINS env var      │
+                    │  routes.py (controladores)            │
+                    │  _utils.py (modelos + lógica)         │
+                    │    generate_mock_movements            │
+                    │    (seed=_get_mock_seed(), 360 regs)  │
+                    └──────────────────────────────────────┘
 ```
 
 ---
@@ -215,7 +218,7 @@ Usuario → Navegador → http://localhost:5173
 | 5 | Existe un archivo `.env.example` en el frontend. | ✅ **Creado** | Se creó `frontend/.env.example` con la variable `VITE_API_BASE_URL` comentada y documentada. |
 | 6 | Hay una variable de entorno `VITE_API_BASE_URL` que el frontend usa. | ✅ **Verificado** | [`App.tsx`](./frontend/src/App.tsx#L13): `const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ""` |
 | 7 | El frontend tiene un proxy de Vite para `/api` hacia el backend. | ✅ **Verificado** | [`vite.config.ts`](./frontend/vite.config.ts#L12-L16): `proxy: { "/api": { target: "http://backend:8000", changeOrigin: true } }` |
-| 8 | El backend permite CORS desde cualquier origen. | ✅ **Verificado** | [`main.py`](./backend/app/main.py#L8-L12): `CORSMiddleware(allow_origins=["*"], ...)` |
+| 8 | El backend permite CORS desde cualquier origen. | ✅ **Corregido** | ~~`allow_origins=["*"]`~~ → Ahora usa `CORS_ORIGINS` env var (comma-separated). Ver [`main.py`](./backend/app/main.py). |
 | 9 | El frontend tiene `depends_on: backend`. | ✅ **Verificado** | [`docker-compose.yml`](./docker-compose.yml): `frontend.depends_on: - backend` |
 
 ### Backend
@@ -233,7 +236,7 @@ Usuario → Navegador → http://localhost:5173
 | 18 | El endpoint `GET /api/metrics/categories/top` acepta `operation_type` y `limit`. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L303-L320): `def get_top_categories(operation_type="outcome", limit=5)` |
 | 19 | El endpoint `GET /api/metrics/comparison` existe y requiere `start_date` y `end_date`. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L322-L357): `def get_metrics_comparison(start_date: date = Query(...), end_date: date = Query(...))` |
 | 20 | El endpoint `GET /api/metrics/alerts` existe con parámetro `threshold`. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L359-L380): `def get_metrics_alerts(threshold: float = Query(default=0.3))` |
-| 21 | La generación de datos mock usa `seed=42` para ser determinista. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py): todas las llamadas a `generate_mock_movements(seed=42)` |
+| 21 | La generación de datos mock usa semilla determinista. | ✅ **Verificado** | [`_utils.py`](./backend/app/_utils.py): `generate_mock_movements(seed)` con semilla desde `_get_mock_seed()` (lee `MOCK_SEED` env var) |
 | 22 | Se generan exactamente 360 movimientos (30/mes × 12 meses). | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L81): `for _ in range(30)` dentro de `for month in range(1, 13)` = 360; confirmado en [`test_routes.py`](./backend/tests/test_routes.py#L15): `assert len(movements) == 360` |
 | 23 | Los tipos de negocio disponibles son `B2B` y `B2C`. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L14): `BusinessType = Literal["B2B", "B2C"]` |
 | 24 | Las categorías disponibles son `suppliers`, `sales`, `operational`, `administrative`, `others`. | ✅ **Verificado** | [`routes.py`](./backend/app/routes.py#L13): `Category = Literal[...]` y test en [`test_routes.py`](./backend/tests/test_routes.py#L69-L75) |
@@ -266,7 +269,7 @@ Usuario → Navegador → http://localhost:5173
 | 41 | Los agentes de IA deben buscar reglas en `./.agents/rules/`. | ✅ **Verificado** | [`AGENTS.md`](./AGENTS.md): "Look for work instructions and rules in the directory: `./.agents/rules`" |
 | 42 | Existe el directorio `./.agents/` con reglas y skills. | ✅ **Creado** | Se creó la estructura `./.agents/rules/` y `./.agents/skills/` (directorios vacíos listos para agregar reglas y skills). |
 | 43 | Existe el directorio `memory-bank/`. | ✅ **Creado** | Se creó el directorio `memory-bank/` (vacío, listo para usar). |
-| 44 | La aplicación usa datos reales de una base de datos. | ❌ **Incorrecto / Corregido** | La app usa datos mock generados aleatoriamente con `generate_mock_movements(seed=42)` en [`routes.py`](./backend/app/routes.py). No hay conexión a BD. |
+| 44 | La aplicación usa datos reales de una base de datos. | ❌ **Incorrecto / Corregido** | La app usa datos mock generados con `generate_mock_movements()` (semilla desde `_get_mock_seed()`) en [`_utils.py`](./backend/app/_utils.py). No hay conexión a BD. |
 | 45 | El frontend consulta los endpoints B2B/B2C de la API. | ❌ **Incorrecto / Corregido** | `App.tsx` solo consulta `/api/metrics` (todos los movimientos). Los endpoints `/api/metrics/b2b` y `/api/metrics/b2c` existen en el backend pero el frontend no los usa actualmente. |
 | 46 | El período mostrado en el dashboard es "2024 - Full Year". | ✅ **Corregido** | Ahora se calcula dinámicamente con `computePeriodLabel()` en [`financial-utils.ts`](./frontend/src/lib/financial-utils.ts). El header recibe el período real desde los datos de la API en lugar de un valor hardcodeado. |
 | 47 | El frontend tiene un favicon. | ✅ **Verificado** | [`index.html`](./frontend/index.html): `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />` |
