@@ -60,6 +60,32 @@ export interface CategoryEntry {
 
 export type TopCategoriesResponse = CategoryEntry[];
 
+/** GET /api/metrics/summary array item (OpenAPI schema MetricsSummaryItem). */
+export interface SummaryEntry {
+	/**
+	 * Period label for the requested group_by; no fixed pattern is declared.
+	 * @see GET /api/metrics/summary
+	 */
+	period: string;
+	/**
+	 * Income total for the period. Number with no declared bounds.
+	 * @see GET /api/metrics/summary
+	 */
+	income: number;
+	/**
+	 * Outcome total for the period. Number with no declared bounds.
+	 * @see GET /api/metrics/summary
+	 */
+	outcome: number;
+	/**
+	 * Net result for the period as returned by the API. Number with no declared bounds.
+	 * @see GET /api/metrics/summary
+	 */
+	net: number;
+}
+
+export type SummaryResponse = SummaryEntry[];
+
 /** GET /api/metrics/alerts array item. increase_ratio is a ratio, not percent. */
 export interface AlertEntry {
 	/**
