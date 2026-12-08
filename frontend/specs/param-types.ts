@@ -1,4 +1,5 @@
-// ✅ Parameter names, requiredness, defaults and constraints are from live openapi.json.
+// ✅ Parameter names, requiredness, defaults and constraints were verified
+// against live OpenAPI on 2026-12-08; evidence is recorded in verification.md.
 import type { BusinessType, Category, GroupBy, OperationType } from "./api-types";
 
 export interface DateRangeFilter {

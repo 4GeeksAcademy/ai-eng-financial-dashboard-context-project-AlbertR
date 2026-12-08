@@ -1,4 +1,7 @@
-/** ✅ Response contracts from the live API and its OpenAPI schemas. */
+/**
+ * ✅ Response contracts verified against the live OpenAPI schema on 2026-12-08;
+ * evidence and observed examples are recorded in verification.md.
+ */
 
 export type OperationType = "income" | "outcome";
 export type BusinessType = "B2B" | "B2C";
@@ -9,6 +12,22 @@ export type Category =
 	| "administrative"
 	| "others";
 export type GroupBy = "day" | "week" | "month";
+
+/** ✅ GET /api/metrics array item (OpenAPI schema FinancialMovement). */
+export interface FinancialMovement {
+	/** Movement date as a calendar date in YYYY-MM-DD format. */
+	create_date: string;
+	/** Recorded amount as a number; the schema declares no bounds. */
+	amount: number;
+	/** Direction of the movement: income or outcome. */
+	operation_type: OperationType;
+	/** Movement category, one of the string literals in {@link Category}. */
+	category: Category;
+	/** Business line that owns the movement: B2B or B2C. */
+	business_type: BusinessType;
+}
+
+export type MetricsResponse = FinancialMovement[];
 
 /** GET /api/metrics/facets response. */
 export interface FacetsResponse {
@@ -85,6 +104,18 @@ export interface SummaryEntry {
 }
 
 export type SummaryResponse = SummaryEntry[];
+
+/** GET /api/metrics/comparison response (OpenAPI schema MetricsComparison). */
+export interface MetricsComparison {
+	/** Net value for the requested period. */
+	current_period: number;
+	/** Net value for the immediately preceding period of equal duration. */
+	previous_period: number;
+	/** Absolute difference between current_period and previous_period. */
+	delta_abs: number;
+	/** Percentage difference; null when the API cannot calculate it. */
+	delta_pct: number | null;
+}
 
 /** GET /api/metrics/alerts array item. increase_ratio is a ratio, not percent. */
 export interface AlertEntry {

@@ -1,132 +1,137 @@
-# Especificación de componentes
+# Component Specification
 
-Fuentes: [pedido del PM](./pm-brief.md), [verificación y decisiones](./verification.md), [tipos de respuesta](./api-types.ts), [tipos de parámetros](./param-types.ts) y [tipos de interfaz](./ui-types.ts) (`RequestStatus`). ❓ Los textos y comportamientos de interfaz que siguen son una especificación, no una implementación verificada. Cada control tendrá una etiqueta visible; sus mensajes de validación y estado también serán accesibles para lectores de pantalla.
+Sources: [PM brief](./pm-brief.md), [verification and decisions](./verification.md), [response types](./api-types.ts), [parameter types](./param-types.ts), and [UI types](./ui-types.ts) (`RequestStatus`). ❓ The UI text and behavior below are specifications, not verified implementation. Every control must have a visible label; validation and status messages must also be accessible to screen readers.
 
-## Funcionalidad 1 — Filtro de fechas del dashboard
+## Feature 1 — Home dashboard date filter
 
-### 1. Propósito
+### 1. Purpose
 
-Filtrar todos los datos del dashboard por el período elegido sin perder de vista las fechas disponibles.
+Filter all home dashboard data by the selected period while keeping the available date bounds visible as a reference.
 
-### 2. Componentes
+### 2. Components
 
-`DateRangeFilterBar`, encima de los indicadores y gráficos, con dos controles etiquetados «Desde» y «Hasta» y el rango de referencia a su lado.
+`DateRangeFilterBar`, above the KPIs and charts, with two controls labeled “From” and “To” and the reference range beside them.
 
-### 3. Props de cada componente
+### 3. Component props
 
 **DateRangeFilterBar**
 
-| Nombre | Tipo | Obligatoria sí/no | Descripción |
+| Name | Type | Required | Description |
 |---|---|---|---|
-| value | `DateRangeFilter` | Sí | Filtro aplicado; un extremo ausente deja ese lado abierto. |
-| onChange | `(range: DateRangeFilter) => void` | Sí | Notifica un rango válido para actualizar indicadores, gráficos, tablas y alertas con las mismas fechas. |
-| facets | `FacetsResponse` | No | Muestra «Rango disponible: {min_date} a {max_date}» en `YYYY-MM-DD`, sin rellenar automáticamente los controles. |
-| facetsStatus | `RequestStatus` | Sí | Estado de la consulta de referencia, independiente de la consulta de movimientos. |
+| value | `DateRangeFilter` | Yes | Applied filter; an omitted bound leaves that side open. |
+| onChange | `(range: DateRangeFilter) => void` | Yes | Notifies consumers of a valid range. On the home dashboard, the same dates update the existing metrics request and the alerts request. |
+| facets | `FacetsResponse` | No | Shows “Available range: {min_date} to {max_date}” in `YYYY-MM-DD` format without automatically filling the controls. |
+| facetsStatus | `RequestStatus` | Yes | Status of the reference-range request, independent of the movements request. |
 
-### 4. Estados
+### 4. States
 
-| Estado | Qué ve exactamente el usuario |
+| State | User-facing behavior |
 |---|---|
-| Cargando | «Cargando rango disponible…» junto a los controles mientras se consultan las facetas. Al aplicar fechas, cada sección pendiente muestra «Actualizando datos…». |
-| Vacío | Con ambos campos en blanco se muestra todo el historial, no una pantalla vacía. Si la consulta termina sin movimientos, se mantienen los controles y se muestra «No hay movimientos en este rango». |
-| Error | Si fallan las facetas: «No se pudo cargar el rango disponible»; las fechas siguen siendo editables. Si falla una consulta filtrada: «No se pudieron cargar los datos» en la sección afectada, no un mensaje de cero resultados. |
-| Dato parcial o inválido | Solo «Desde»: se envía `start_date` y se muestran datos desde ese día. Solo «Hasta»: se envía `end_date` y se muestran datos hasta ese día. Una fecha imposible muestra «Introduce una fecha válida»; un rango invertido, «Hasta no puede ser anterior a Desde». No se consulta ni se reemplaza el último resultado válido. Si falta un límite en las facetas, se indica «Rango disponible incompleto» sin inventarlo. |
+| Loading | Show “Loading available range…” beside the controls while facets are being requested. After dates are applied, each pending section shows “Updating data…”. |
+| Empty | With both fields blank, show all available history rather than an empty screen. If a successful request returns no movements, keep the controls and show “No movements in this range.” |
+| Error | If facets fail, show “Could not load the available range”; dates remain editable. If a filtered request fails, show “Could not load data” in the affected section rather than a zero-results message. |
+| Partial or invalid input | With only “From” set, send `start_date` and show data from that day onward. With only “To” set, send `end_date` and show data through that day. An impossible date shows “Enter a valid date”; a reversed range shows “To cannot be earlier than From.” Do not issue a request or replace the last valid result. If a facets bound is missing, show “Available range is incomplete” rather than inventing it. |
 
-### 5. Decisiones aplicadas
+### 5. Applied decisions
 
-- ✅ Las fechas son opcionales en métricas, resumen, alertas y ranking. Se envía cada fecha presente en `YYYY-MM-DD`; no se envían cadenas vacías. En `/api/metrics` se verificó que un rango de un solo día incluye los movimientos de ese día.
-- ✅ Las facetas proporcionan `min_date` y `max_date` globales, no límites recalculados para el filtro activo. Un rango invertido o una fecha imposible devolvieron 422 en métricas; la interfaz valida antes de solicitar datos.
+- On both the home dashboard and comparison page, the facets range is informational: send valid dates as entered, even if they fall outside the available history. For partial overlap, show matching data. If there is no overlap, each section displays the state appropriate to its response; this is not a validation error.
+- ✅ Dates are optional for metrics, summary, alerts, and ranking. Send each supplied date as `YYYY-MM-DD`; do not send empty strings. A one-day range was verified to include that day’s movements in `/api/metrics`.
+- ✅ Facets provide global `min_date` and `max_date` values, not bounds recalculated for the active filter. A reversed range or impossible date returned 422 from metrics; the UI validates before requesting data.
+- ✅ The home KPI and chart source remains `GET /api/metrics`; send the selected dates to that request and to alerts. `GET /api/metrics/summary` is reserved for the B2B/B2C comparison totals, not a replacement source for the home dashboard.
 
-## Funcionalidad 2 — Tabla de alertas de gasto
+## Feature 2 — Spending alerts table
 
-### 1. Propósito
+### 1. Purpose
 
-Mostrar debajo de los gráficos los períodos con aumentos de gasto para el umbral y el rango de fechas activos.
+Show periods with spending increases below the charts, using the active threshold and date range.
 
-### 2. Componentes
+### 2. Components
 
-`AnomalyAlertsTable`, con el control numérico «Umbral» y una tabla de cuatro columnas.
+`AnomalyAlertsTable`, with a numeric “Threshold” control and a four-column table.
 
-| Columna | Campo y tipo de `AlertEntry` | Formato visible |
+| Column | `AlertEntry` field and type | Display format |
 |---|---|---|
-| Período | `period: string` | Etiqueta tal como llega, por ejemplo `2026-03`; no se convierte en una fecha diaria. |
-| Gasto registrado | `outcome_total: number` | Importe con separador de miles y dos decimales, por ejemplo `88.076,90`. |
-| Promedio de referencia | `baseline_average: number` | Mismo formato que el gasto, por ejemplo `59.977,58`. |
-| Aumento | `increase_ratio: number` | Porcentaje con dos decimales: `0.4685` se muestra como `46,85 %`. |
+| Period | `period: string` | Preserve the received label, e.g. `2026-03`; do not convert it to a daily date. |
+| Recorded spending | `outcome_total: number` | USD, `en-US`, zero decimal places. |
+| Average of the previous three periods | `baseline_average: number` | USD, `en-US`, zero decimal places. Use this label only after the API satisfies the approved rule. |
+| Increase | `increase_ratio: number` | Percentage with two decimal places: ratio `0.4685` displays as `46.85%` using `en-US`. |
 
-### 3. Props de cada componente
+### 3. Component props
 
 **AnomalyAlertsTable**
 
-| Nombre | Tipo | Obligatoria sí/no | Descripción |
+| Name | Type | Required | Description |
 |---|---|---|---|
-| params | `AlertsParams` | Sí | Consulta aplicada: usa las fechas del dashboard y un umbral inicial de `0.3`. |
-| onThresholdChange | `(threshold: number) => void` | Sí | Solicita las alertas con el nuevo ratio válido sin cambiar las fechas. |
-| alerts | `AlertsResponse` | No | Filas de la consulta aplicada; solo una lista recibida con éxito puede indicar que no hay anomalías. |
-| status | `RequestStatus` | Sí | Distingue una respuesta pendiente o fallida de una respuesta vacía. |
+| params | `AlertsParams` | Yes | Applied request parameters: uses the home dashboard dates and an initial threshold of `0.3`. |
+| onThresholdChange | `(threshold: number) => void` | Yes | Requests alerts only after a valid value is confirmed with Enter or on blur; do not request on every keystroke. This does not change the dates. |
+| alerts | `AlertsResponse` | No | Rows from the applied request; only a successfully received list can indicate that there are no anomalies. |
+| status | `RequestStatus` | Yes | Distinguishes a pending or failed request from an empty response. |
 
-### 4. Estados
+### 4. States
 
-| Estado | Qué ve exactamente el usuario |
+| State | User-facing behavior |
 |---|---|
-| Cargando | Se conservan el control y las cabeceras; el cuerpo muestra «Cargando alertas…». |
-| Vacío | Si llega `[]`, una fila ocupa las cuatro columnas: «No se detectaron anomalías para el umbral X», donde X es el ratio aplicado, por ejemplo `0,3`. |
-| Error | «No se pudieron cargar las alertas para este período» bajo las cabeceras; no se muestra el mensaje de ausencia de anomalías. |
-| Dato parcial o inválido | Un umbral vacío, no numérico, menor que `0.01` o mayor que `1.0` muestra «Introduce un umbral entre 0,01 y 1,00». No se envía la consulta y se conserva el resultado identificado con su último umbral válido. Si una fila tiene un campo ausente o inválido, su celda muestra «No disponible»; el resto sigue visible. |
+| Loading | Keep the control and headers visible; show “Loading alerts…” in the table body. |
+| Empty | If the response is `[]`, show one row spanning all four columns: “No anomalies detected at threshold X,” where X is the applied ratio, e.g. `0.3`. |
+| Error | Show “Could not load alerts for this period” below the headers; do not show the no-anomalies message. |
+| Partial or invalid input | For a blank, nonnumeric, below-`0.01`, or above-`1.0` threshold, show “Enter a threshold between 0.01 and 1.00.” Do not send a request; retain results identified with the last valid applied threshold. If a row field is missing or invalid, show “Unavailable” in that cell while keeping the other data visible. |
 
-### 5. Decisiones aplicadas
+### 5. Applied decisions
 
-- ✅ La API declara un mínimo de `0`, sin máximo, y un valor predeterminado de `0.3`. La decisión para la interfaz es aceptar solo `0.01`–`1.0`, ambos incluidos; el valor enviado es un ratio, no un porcentaje.
-- ❌ En junio de 2026 `baseline_average` no coincidió con la media de los tres meses anteriores. Se presenta el valor devuelto sin recalcularlo ni etiquetarlo «media de tres períodos». ❓ La fórmula definitiva sigue pendiente del PM.
+- ✅ The API declares a minimum of `0`, no maximum, and a default of `0.3`. The UI decision is to accept only `0.01`–`1.0`, inclusive; the submitted value is a ratio, not a percentage. Apply the change on Enter or blur.
+- The approved rule requires the mean of the three immediately preceding complete periods, even if they precede “From.” The date range limits visible alerts, not their history. The API must use that mean to calculate the increase and return a row when the ratio is **greater than or equal to** the threshold. With insufficient history or a zero mean, no percentage alert is emitted.
+- ❌ In June 2026, `baseline_average` did not match the mean of the three preceding months. Changing only the heading or recalculating cells does not correct row selection; the API must be adjusted.
 
-## Funcionalidad 3 — Comparativa de ingresos B2B y B2C
+## Feature 3 — B2B and B2C income comparison
 
-### 1. Propósito
+### 1. Purpose
 
-Comparar las principales categorías y los ingresos totales de B2B y B2C en el mismo rango de fechas.
+Compare leading categories and total income for B2B and B2C over the same date range.
 
-### 2. Componentes
+### 2. Components
 
-`DateRangeFilterBar` encabeza la página. Debajo hay dos paneles `IncomeRankingPanel` en paralelo: B2B a la izquierda y B2C a la derecha. Cada tabla tiene las columnas «Categoría», «Ingresos» y «% del total del grupo». Un solo `IncomeComparisonChart` debajo de ambos paneles muestra dos barras en la misma escala: una para todos los ingresos B2B del rango y otra para todos los ingresos B2C del mismo rango, no para las sumas de los top-5.
+`DateRangeFilterBar` appears at the top of the page. Below it, two `IncomeRankingPanel` panels are displayed side by side: B2B on the left and B2C on the right. Each table has “Category,” “Income,” and “% of business total” columns. A single `IncomeComparisonChart` below both panels shows two bars on the same scale: all B2B income in the range and all B2C income in the same range, not the sums of the top-five rows. This page’s filter is independent of the home dashboard and retains its last value for the session. The faceted category catalog is required/available metadata; no catalog control or other catalog UI is specified, and catalog entries must not add rows to either ranking table.
 
-### 3. Props de cada componente
+### 3. Component props
 
-**DateRangeFilterBar** (mismo contrato que en la funcionalidad 1)
+**DateRangeFilterBar** (same contract as in Feature 1)
 
-| Nombre | Tipo | Obligatoria sí/no | Descripción |
+| Name | Type | Required | Description |
 |---|---|---|---|
-| value | `DateRangeFilter` | Sí | Fechas comunes de la comparación. |
-| onChange | `(range: DateRangeFilter) => void` | Sí | Actualiza los dos rankings y los dos totales con el mismo rango válido. |
-| facets | `FacetsResponse` | No | Límites globales de fecha para la referencia visual. |
-| facetsStatus | `RequestStatus` | Sí | Estado de esa referencia. |
+| value | `DateRangeFilter` | Yes | Shared comparison dates. |
+| onChange | `(range: DateRangeFilter) => void` | Yes | Updates both rankings and both totals with the same valid range without changing the home dashboard range. |
+| facets | `FacetsResponse` | No | Global date bounds for visual reference. |
+| facetsStatus | `RequestStatus` | Yes | Status of that reference request. |
 
-**IncomeRankingPanel** (una instancia por negocio)
+**IncomeRankingPanel** (one instance per business)
 
-| Nombre | Tipo | Obligatoria sí/no | Descripción |
+| Name | Type | Required | Description |
 |---|---|---|---|
-| params | `TopCategoriesParams & { business_type: BusinessType; operation_type: "income"; limit: 5 }` | Sí | Identifica el negocio del panel, limita el ranking a cinco ingresos por categoría y conserva las fechas compartidas. |
-| entries | `TopCategoriesResponse` | No | Una fila por categoría devuelta, sin completar artificialmente hasta cinco; muestra `category` y `total_amount` con dos decimales. |
-| status | `RequestStatus` | Sí | Estado del ranking de este negocio, independiente del otro panel. |
-| groupIncome | `number` | No | Total de ingresos del negocio y rango, no del ranking: suma de `income` de `SummaryResponse` pedido con `MetricsSummaryParams` (mismo `business_type`, `operation_type: "income"` y fechas). Denominador propuesto para la columna de porcentaje. |
+| params | `TopCategoriesParams & { business_type: BusinessType; operation_type: "income"; limit: 5 }` | Yes | Identifies the panel’s business, limits the ranking to five income categories, and retains the shared dates. |
+| entries | `TopCategoriesResponse` | No | One row per returned category, with no padding to five; display `category` and `total_amount` as USD/`en-US` with zero decimal places. Row membership, order, and amounts come only from the ranking response. |
+| status | `RequestStatus` | Yes | Status of this business’s ranking, independent of the other panel. |
+| groupIncome | `number` | No | Same total as the business’s chart bar: sum of `income` from summary with the same `business_type`, `operation_type: "income"`, and dates, with no category filter. Omit if the total is unavailable. |
 
 **IncomeComparisonChart**
 
-| Nombre | Tipo | Obligatoria sí/no | Descripción |
+| Name | Type | Required | Description |
 |---|---|---|---|
-| range | `DateRangeFilter` | Sí | Rango común al que corresponden las barras. |
-| totals | `Partial<Record<BusinessType, number>>` | Sí | Importes totales por negocio: la clave B2B es el primer dato y B2C el segundo. Cada valor se calcula sumando `income` de `SummaryResponse`, pedido con `MetricsSummaryParams` (`business_type` del negocio, `operation_type: "income"` y las fechas comunes); la API no lo devuelve directamente. Una clave ausente no equivale a cero. |
-| statusByBusiness | `Record<BusinessType, RequestStatus>` | Sí | Permite indicar por separado un total pendiente, disponible o fallido. |
+| range | `DateRangeFilter` | Yes | Shared range represented by the bars. |
+| totals | `Partial<Record<BusinessType, number>>` | Yes | Total amounts by business: B2B is the first series and B2C the second. Each value is calculated by summing `income` from `SummaryResponse`, requested with `MetricsSummaryParams` (`business_type` for that business, `operation_type: "income"`, and the shared dates); the API does not return this total directly. A missing key does not mean zero. |
+| statusByBusiness | `Record<BusinessType, RequestStatus>` | Yes | Reports each business total as pending, available, or failed independently. |
 
-### 4. Estados
+### 4. States
 
-| Estado | Qué ve exactamente el usuario |
+| State | User-facing behavior |
 |---|---|
-| Cargando | Cada panel pendiente conserva su título y muestra «Cargando categorías B2B…» o «Cargando categorías B2C…». El gráfico indica «Calculando total…» para el negocio pendiente. |
-| Vacío | Si el top-5 B2B llega vacío, ese panel muestra «Sin categorías de ingresos B2B en este rango»; si el B2C llega vacío, el suyo muestra «Sin categorías de ingresos B2C en este rango». Si ambos están vacíos, aparecen ambos mensajes. El gráfico usa sus propios totales: no deduce un cero de un ranking vacío. |
-| Error | Si falla un ranking, solo ese panel muestra «No se pudo cargar el ranking de B2B» o «No se pudo cargar el ranking de B2C». Si falla un total, el gráfico indica «Total no disponible» junto a ese negocio y conserva el otro dato disponible. |
-| Dato parcial o inválido | Con una a cuatro categorías se muestran solo esas filas. Si el total falta o no es válido, no se dibuja una barra ficticia y el porcentaje muestra «No disponible». Un total confirmado de cero se etiqueta `0,00` en el gráfico; se propone «No aplicable» en el porcentaje para no dividir por cero. Un rango inválido conserva la comparación anterior y muestra el aviso del filtro. |
+| Loading | Each pending panel keeps its title and shows “Loading B2B categories…” or “Loading B2C categories…”. The chart shows “Calculating total…” for a pending business. |
+| Empty | If the B2B top-five response is empty, that panel shows “No B2B income categories in this range”; if the B2C response is empty, its panel shows “No B2C income categories in this range.” If both are empty, show both messages. The chart uses its own totals and does not infer zero from an empty ranking. |
+| Error | If a ranking fails, only that panel shows “Could not load the B2B ranking” or “Could not load the B2C ranking.” If a total fails, the chart shows “Total unavailable” for that business while preserving the other available value. |
+| Partial or invalid data | With one to four categories, show only those rows. If a total is missing, invalid, or its request fails, show “Total unavailable,” no bar, and “Unavailable” for the percentage. By approved product decision, a successful summary response of `[]` for income is treated as zero; this meaning must be fixed by a backend test before it is considered verified API behavior. Format zero as `$0` using USD/`en-US` with zero decimal places and show “Not applicable” for the percentage. An invalid range retains the previous comparison and displays the filter warning. |
 
-### 5. Decisiones aplicadas
+### 5. Applied decisions
 
-- ❌ Las facetas no separan las categorías por negocio. ✅ `FacetsResponse.categories` es un catálogo global. La decisión aprobada es mostrar solo las categorías devueltas por el ranking de **cada** negocio con `operation_type=income` y `limit=5`, aunque sean menos.
-- ✅ El ranking no devuelve el porcentaje y una suma parcial no equivale al ingreso total. ❓ Pendiente del PM: obtener cada total sumando `income` del resumen del mismo negocio y rango, usarlo para su barra y calcular `100 × total_amount / total del negocio` para cada fila. Mostrar el porcentaje con dos decimales y «No aplicable» si el denominador es cero son propuestas de presentación, no decisiones aprobadas.
+- **Catalog (3B):** the required API contract must provide available categories separately for B2B and B2C through facets. ❌ The current contract exposes only one global list and must be extended. Do not infer the catalog from ranking rows. The catalog is required/available metadata, but no UI control or other UI use is specified. It must not add rows to either ranking table. An alternative that has not been approved is for the client to derive distinct categories from `/api/metrics/b2b` and `/api/metrics/b2c`; this requires frontend changes and only represents categories present in movements. See [`implementation-plan.md`](./implementation-plan.md#p1--specify-api-changes) for options and limitations.
+- **Tables:** “Top 5” means up to five rows from each business ranking, using its returned order and amounts for the selected dates, `operation_type=income`, and `limit=5`. A successful response with one to four rows is not padded with catalog categories and does not show a short-list warning. Only a successful response with no rows triggers the empty message.
+- ✅ The ranking does not return percentages, and a partial sum is not the business’s total income. The approved decision is to use the summary total for the chart bar and to calculate `100 × total_amount / business total` for each row when the denominator is nonzero. Percentages use `en-US` with two decimal places.
+- **Display format:** all displayed monetary amounts, including ranking amounts, use USD/`en-US` with zero decimal places. All displayed percentages use `en-US` with two decimal places.

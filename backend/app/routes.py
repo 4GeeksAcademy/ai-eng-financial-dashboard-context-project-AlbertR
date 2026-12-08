@@ -2,19 +2,22 @@ from __future__ import annotations
 
 import os as _os
 from datetime import date, timedelta
-from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
 
-from app._utils import (
+from app.models import (
     FinancialMovement,
     MetricsFacets,
     MetricsSummaryItem,
     TopCategoryItem,
     MetricsComparison,
     MetricsAlert,
-    generate_mock_movements,
+    OperationType,
+    Category,
+    BusinessType,
+    GroupBy,
+)
+from app.services import (
     filter_movements,
     filter_movements_by_date,
     ensure_chronological_order,
@@ -24,14 +27,8 @@ from app._utils import (
     calculate_net_value,
     detect_outcome_alerts,
     validate_date_range,
-    validate_year_month,
 )
-
-OperationType = Literal["income", "outcome"]
-Category = Literal["suppliers", "sales",
-                   "operational", "administrative", "others"]
-BusinessType = Literal["B2B", "B2C"]
-GroupBy = Literal["day", "week", "month"]
+from app.data.mock import generate_mock_movements
 
 router = APIRouter()
 
@@ -41,7 +38,14 @@ def _get_mock_seed() -> int:
     return int(_os.getenv("MOCK_SEED", "42"))
 
 
-@router.get("/health")
+@router.get(
+    "/health",
+    summary="Health Check",
+    description="Returns a simple status object to confirm the API is running.",
+    responses={
+        200: {"description": "API is healthy and reachable"},
+    },
+)
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
@@ -53,7 +57,16 @@ def _validate_dates_or_raise(start_date: date | None, end_date: date | None) -> 
         raise HTTPException(status_code=422, detail=error)
 
 
-@router.get("/api/metrics", response_model=list[FinancialMovement])
+@router.get(
+    "/api/metrics",
+    response_model=list[FinancialMovement],
+    summary="List Financial Movements",
+    description="Returns all financial movements with optional filters by date, category, and operation type.",
+    responses={
+        200: {"description": "Filtered list of financial movements"},
+        422: {"description": "Invalid date range (start_date after end_date)"},
+    },
+)
 def get_metrics(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
@@ -68,13 +81,30 @@ def get_metrics(
     return ensure_chronological_order(filtered)
 
 
-@router.get("/api/metrics/facets", response_model=MetricsFacets)
+@router.get(
+    "/api/metrics/facets",
+    response_model=MetricsFacets,
+    summary="Get Metrics Facets",
+    description="Returns available filter options (operation types, business types, categories) and the overall date range.",
+    responses={
+        200: {"description": "Facet metadata for filter UI"},
+    },
+)
 def get_metrics_facets() -> MetricsFacets:
     movements = generate_mock_movements(seed=_get_mock_seed())
     return build_metrics_facets(movements)
 
 
-@router.get("/api/metrics/summary", response_model=list[MetricsSummaryItem])
+@router.get(
+    "/api/metrics/summary",
+    response_model=list[MetricsSummaryItem],
+    summary="Get Metrics Summary",
+    description="Aggregates movements into periods (day/week/month) with income, outcome and net totals.",
+    responses={
+        200: {"description": "Time-series summary of financial metrics"},
+        422: {"description": "Invalid date range or parameters"},
+    },
+)
 def get_metrics_summary(
     group_by: GroupBy = Query(default="month"),
     start_date: date | None = Query(default=None),
@@ -94,7 +124,16 @@ def get_metrics_summary(
     return summarize_movements(filtered, group_by)
 
 
-@router.get("/api/metrics/categories/top", response_model=list[TopCategoryItem])
+@router.get(
+    "/api/metrics/categories/top",
+    response_model=list[TopCategoryItem],
+    summary="Top Categories",
+    description="Returns the top categories by total amount for a given operation type (income/outcome).",
+    responses={
+        200: {"description": "Ranked list of categories"},
+        422: {"description": "Invalid operation_type, limit, or date range"},
+    },
+)
 def get_top_categories(
     operation_type: OperationType = Query(default="outcome"),
     limit: int = Query(default=5, ge=1, le=20),
@@ -113,7 +152,16 @@ def get_top_categories(
     return build_top_categories(filtered, operation_type, limit)
 
 
-@router.get("/api/metrics/comparison", response_model=MetricsComparison)
+@router.get(
+    "/api/metrics/comparison",
+    response_model=MetricsComparison,
+    summary="Compare Periods",
+    description="Compares a selected period against the previous period of the same duration. Requires start_date and end_date.",
+    responses={
+        200: {"description": "Period comparison with absolute and percentage deltas"},
+        422: {"description": "Missing or invalid date range"},
+    },
+)
 def get_metrics_comparison(
     start_date: date = Query(...),
     end_date: date = Query(...),
@@ -151,7 +199,16 @@ def get_metrics_comparison(
     )
 
 
-@router.get("/api/metrics/alerts", response_model=list[MetricsAlert])
+@router.get(
+    "/api/metrics/alerts",
+    response_model=list[MetricsAlert],
+    summary="Detect Anomaly Alerts",
+    description="Detects periods where the outcome exceeds a historical baseline by a configurable threshold ratio.",
+    responses={
+        200: {"description": "List of anomaly alerts"},
+        422: {"description": "Invalid parameters"},
+    },
+)
 def get_metrics_alerts(
     threshold: float = Query(default=0.3, ge=0),
     group_by: GroupBy = Query(default="month"),
@@ -172,7 +229,16 @@ def get_metrics_alerts(
     return detect_outcome_alerts(summary, threshold)
 
 
-@router.get("/api/metrics/b2b", response_model=list[FinancialMovement])
+@router.get(
+    "/api/metrics/b2b",
+    response_model=list[FinancialMovement],
+    summary="B2B Movements",
+    description="Returns movements filtered to B2B business type only, with optional additional filters.",
+    responses={
+        200: {"description": "Filtered list of B2B movements"},
+        422: {"description": "Invalid date range"},
+    },
+)
 def get_b2b_metrics(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
@@ -191,7 +257,16 @@ def get_b2b_metrics(
     return ensure_chronological_order(filtered)
 
 
-@router.get("/api/metrics/b2c", response_model=list[FinancialMovement])
+@router.get(
+    "/api/metrics/b2c",
+    response_model=list[FinancialMovement],
+    summary="B2C Movements",
+    description="Returns movements filtered to B2C business type only, with optional additional filters.",
+    responses={
+        200: {"description": "Filtered list of B2C movements"},
+        422: {"description": "Invalid date range"},
+    },
+)
 def get_b2c_metrics(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
