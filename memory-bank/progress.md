@@ -1,6 +1,6 @@
 # Progress — Financial Metrics Dashboard
 
-> **Última actualización:** Diciembre 2026
+> **Última actualización:** 2026-12-24
 > **Fuente:** `findings.md`, `ANALYSIS_SUMMARY.md`, `verification.md`, código fuente
 
 ---
@@ -118,8 +118,34 @@
 | **api-endpoints** | `.agents/skills/api-endpoints/SKILL.md` | ✅ Actualizado con fixes | Referencia completa de los 9 endpoints con ejemplos request/response, curl commands, bugs conocidos (✅ corregidos), tipos asociados |
 | **testing-patterns** | `.agents/skills/testing-patterns/SKILL.md` | ✅ Actualizado con fixes | Patrones de fixtures, ejemplos de tests de error, tests parametrizados, edge cases frontend, umbrales de cobertura, workflow CI/CD |
 | **security-hardening** | `.agents/skills/security-hardening/SKILL.md` | ✅ Actualizado con fixes | Fix CORS (crítico), validación de input, hardening Docker, env vars, security headers, checklist para PRs |
+| **accessibility** (comunidad) | `.agents/skills/accessibility/SKILL.md` | ✅ | Auditoría WCAG 2.2 y patrones accesibles; fijado en `skills-lock.json` |
+| **vercel-react-best-practices** (comunidad) | `.agents/skills/vercel-react-best-practices/SKILL.md` | ✅ | Reglas de rendimiento React; fijado en `skills-lock.json` |
+| **seo** (comunidad) | `.agents/skills/seo/SKILL.md` | ✅ | Auditoría SEO técnica; fijado en `skills-lock.json` |
+| **pre-merge-qa** (proyecto) | `.skills/pre-merge-qa/SKILL.md` | ✅ — probado en esta rama: GO | Build/lint/tests, pytest, preview y smoke checks, regresión Lighthouse, higiene de commits y contrato API condicional |
 
-> **Propósito:** Estos skills permiten que cualquier agente de IA que trabaje en el proyecto tenga contexto inmediato sobre las convenciones, bugs conocidos, y patrones a seguir, sin tener que releer todo el código fuente.
+Hay cuatro skills internos existentes en `.agents/skills/`, tres skills comunitarios fijados en `skills-lock.json` y un skill de proyecto en `.skills/pre-merge-qa/`.
+
+### Cambios aplicados y verificados en esta rama
+
+- `b7609bc` — Accesibilidad A1–A9: correcciones de accesibilidad; Lighthouse A11y permaneció en 100 y pasaron las comprobaciones manuales de teclado y estado/recuperación de error.
+- `89386bc` — Lazy-loading de gráficos: JS principal 586.00 → 187.91 kB (gzip 175.73 → 59.88 kB), advertencias de build 1 → 0 y CLS 0.027 frente a 0.047 anterior.
+- `1ea9c9d` + `f6bd9a6` — SEO: se añadió el skill SEO y luego `robots.txt` con `Disallow: /` intencional (dashboard financiero ejecutivo interno, no debe indexarse) y meta description; Lighthouse SEO 45 → 63.
+- Selección de ecosistema: se buscaron `seo` y `performance`; se eligió `addyosmani/web-quality-skills@seo` porque SEO era la puntuación más débil (45) y el skill es independiente del framework. Se revisó el aviso Snyk Medium. El complemento `find-skills` del CLI no se instaló porque su auditoría reportó Snyk Critical.
+- Rechazados: tabla de contraste del agente (en conflicto con Lighthouse); reglas solo para Next.js (N/A en Vite); recomendaciones meta/font atribuidas al skill Vercel sin una regla que las respaldara.
+
+### Baseline de calidad — pre-merge-qa
+
+- Frontend: build 0 advertencias; lint 0 errores/advertencias; tests 5/5.
+- Backend: pytest 34 passed; 1 advertencia de deprecación de Starlette/httpx (no bloqueante): "Using 'httpx' with 'starlette.testclient' is deprecated; install 'httpx2' instead."
+- Lighthouse: Perf 100 / A11y 100 / BP 100 / SEO 63. Configuración: mode `navigation`, Emulated Desktop, incógnito, vite preview en 4173. Comparar solo resultados con la misma configuración.
+
+### Deuda y límites pendientes
+
+- CLS observado entre 0.02–0.05 por diferencias en las alturas de skeletons.
+- El proxy Vite tiene `backend:8000` hard-coded.
+- `npm ci` reportó 24 vulnerabilidades (1 low, 13 moderate, 8 high, 2 critical); no se ejecutó `npm audit fix`.
+- A9 mantiene el string mágico `—`.
+- No se corrigieron en esta sesión pasajes obsoletos sobre strict mode, `backend/app/_utils.py` y la forma del backend en `systemPatterns.md`.
 
 ---
 
@@ -215,8 +241,8 @@ SEMANA 4+ (Prioridad media)
 | **Reglas accionables generadas** | 50+ |
 | **Código backend** | ~200 líneas (_utils.py) + ~60 líneas (routes.py) + ~15 líneas (main.py) |
 | **Código frontend** | ~570 líneas (componentes + App.tsx) + ~225 líneas (lib) |
-| **Tests backend** | 23 (15 happy path + 8 validación de errores) |
-| **Tests frontend** | 3 suites (100% unit, 0% component) |
+| **Tests backend** | 34 pasaron en la verificación de esta rama |
+| **Tests frontend** | 5 pasaron en la verificación de esta rama |
 | **Cobertura estimada** | ~60% backend (solo caminos felices), ~40% frontend |
 | **Esfuerzo de implementación** | 25-35 horas total para saldar deuda técnica |
 | **Quick wins** | 5-6 items (< 2 horas cada uno) |
