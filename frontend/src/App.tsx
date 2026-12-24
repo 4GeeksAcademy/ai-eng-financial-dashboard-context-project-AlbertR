@@ -50,13 +50,18 @@ function App() {
   }, []);
 
   return (
-    <main className="dark min-h-screen bg-background text-foreground">
+    <main aria-busy={loading} className="dark min-h-screen bg-background text-foreground">
+      <p role="status" className="sr-only">
+        {loading ? "Loading financial data…" : ""}
+      </p>
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8">
-          <DashboardHeader period={periodLabel} />
+          <DashboardHeader
+            period={loading ? "Loading..." : error ? "Error" : periodLabel}
+          />
 
           {error ? (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground">
+            <div lang="es" role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground">
               {error}
             </div>
           ) : null}
