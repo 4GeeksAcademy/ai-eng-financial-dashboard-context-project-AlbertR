@@ -60,7 +60,16 @@ export function KPICard({ label, value, helperText, icon: Icon, variant, loading
             <Icon size={16} className={styles.icon} />
           </span>
         </div>
-        <p className="text-3xl font-semibold tracking-tight text-foreground">{value}</p>
+          <p className="text-3xl font-semibold tracking-tight text-foreground">
+            {value === '—' ? (
+              <>
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">No data</span>
+              </>
+            ) : (
+              value
+            )}
+          </p>
         <p className="text-xs text-muted-foreground leading-relaxed">{helperText}</p>
       </CardContent>
     </Card>

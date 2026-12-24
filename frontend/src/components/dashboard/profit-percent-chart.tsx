@@ -1,6 +1,7 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card'
+import { ChartCardSkeleton } from './chart-card-skeleton'
 import { type MonthlyDataPoint } from '@/lib/financial-types'
+import { ChartDataTable } from './chart-data-table'
 import {
   LineChart,
   Line,
@@ -49,17 +50,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 
 export function ProfitPercentChart({ data, loading }: ProfitPercentChartProps) {
   if (loading) {
-    return (
-      <Card className="border-border/60">
-        <CardHeader className="pb-4">
-          <Skeleton className="h-5 w-52" />
-          <Skeleton className="h-3 w-64 mt-1" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-[280px] w-full rounded-lg" />
-        </CardContent>
-      </Card>
-    )
+    return <ChartCardSkeleton />
   }
 
   const hasData = data.some((d) => d.profitPercent !== 0)
@@ -67,7 +58,7 @@ export function ProfitPercentChart({ data, loading }: ProfitPercentChartProps) {
   return (
     <Card className="border-border/60">
       <CardHeader className="pb-4">
-        <CardTitle className="text-base font-semibold">Profit Margin %</CardTitle>
+        <h2 className="text-base font-semibold leading-none">Profit Margin %</h2>
         <CardDescription>Monthly profit as a percentage of total income</CardDescription>
       </CardHeader>
       <CardContent>
@@ -107,6 +98,11 @@ export function ProfitPercentChart({ data, loading }: ProfitPercentChartProps) {
             </LineChart>
           </ResponsiveContainer>
         )}
+          <ChartDataTable
+            caption="Monthly profit margin data"
+            data={data}
+            showIncomeOutcome={false}
+          />
       </CardContent>
     </Card>
   )
