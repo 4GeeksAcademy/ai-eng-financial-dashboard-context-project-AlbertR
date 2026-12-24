@@ -1,137 +1,32 @@
 """
-Internal helpers for financial metrics and mock data generation.
+Business-logic layer for the Financial Metrics API.
 
-This module isolates business logic from route definitions.
-All public functions are consumed by routes.py and tests.
+All filtering, aggregation, calculation, and validation lives here.
+Routes should only parse parameters, call services, and return responses.
 """
 
 from __future__ import annotations
 
-import random
 from collections import defaultdict
-from datetime import date, timedelta
-from typing import Literal
+from datetime import date
+import re
 
-from pydantic import BaseModel
-
-# ---------------------------------------------------------------------------
-# Shared type aliases (duplicated from routes.py for import independence)
-# ---------------------------------------------------------------------------
-
-OperationType = Literal["income", "outcome"]
-Category = Literal["suppliers", "sales",
-                   "operational", "administrative", "others"]
-BusinessType = Literal["B2B", "B2C"]
-GroupBy = Literal["day", "week", "month"]
-
-OUTCOME_CATEGORIES = ["suppliers", "operational", "administrative", "others"]
-
-# ---------------------------------------------------------------------------
-# Response models (duplicated so _utils.py is self-contained)
-# ---------------------------------------------------------------------------
-
-
-class FinancialMovement(BaseModel):
-    create_date: date
-    amount: float
-    operation_type: OperationType
-    category: Category
-    business_type: BusinessType
-
-
-class MetricsFacets(BaseModel):
-    operation_types: list[OperationType]
-    business_types: list[BusinessType]
-    categories: list[Category]
-    min_date: date
-    max_date: date
-
-
-class MetricsSummaryItem(BaseModel):
-    period: str
-    income: float
-    outcome: float
-    net: float
-
-
-class TopCategoryItem(BaseModel):
-    category: Category
-    operation_type: OperationType
-    total_amount: float
-
-
-class MetricsComparison(BaseModel):
-    current_period: float
-    previous_period: float
-    delta_abs: float
-    delta_pct: float | None
-
-
-class MetricsAlert(BaseModel):
-    period: str
-    outcome_total: float
-    baseline_average: float
-    increase_ratio: float
+from app.models import (
+    FinancialMovement,
+    MetricsFacets,
+    MetricsSummaryItem,
+    TopCategoryItem,
+    MetricsComparison,
+    MetricsAlert,
+    OperationType,
+    Category,
+    GroupBy,
+)
 
 
 # ---------------------------------------------------------------------------
-# Private helpers
+# Filtering
 # ---------------------------------------------------------------------------
-
-
-def _year_for_month(month: int, today: date) -> int:
-    """Determine the year for a given month relative to *today*."""
-    if month < today.month:
-        return today.year
-    return today.year - 1
-
-
-def _build_movement(
-    month: int,
-    income_probability: float,
-    today: date,
-) -> FinancialMovement:
-    """Generate a single random FinancialMovement within *month*."""
-    operation_type: OperationType = (
-        "income" if random.random() < income_probability else "outcome"
-    )
-    movement_day = random.randint(1, 28)
-    movement_date = date(_year_for_month(month, today), month, movement_day)
-    business_type: BusinessType = "B2B" if random.random() < 0.55 else "B2C"
-
-    if operation_type == "income":
-        category: Category = "sales" if random.random() < 0.9 else "others"
-        amount = round(random.uniform(800, 12000), 2)
-    else:
-        category = random.choice(OUTCOME_CATEGORIES)
-        amount = round(random.uniform(500, 9000), 2)
-
-    return FinancialMovement(
-        create_date=movement_date,
-        amount=amount,
-        operation_type=operation_type,
-        category=category,
-        business_type=business_type,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Public helpers
-# ---------------------------------------------------------------------------
-
-
-def generate_mock_movements(seed: int | None = None) -> list[FinancialMovement]:
-    """Generate 360 mock movements (30 per month × 12 months)."""
-    if seed is not None:
-        random.seed(seed)
-    today = date.today()
-    movements: list[FinancialMovement] = []
-    for month in range(1, 13):
-        income_probability = random.uniform(0.45, 0.7)
-        for _ in range(30):
-            movements.append(_build_movement(month, income_probability, today))
-    movements.sort(key=lambda item: item.create_date)
-    return movements
 
 
 def filter_movements_by_date(
@@ -188,6 +83,11 @@ def ensure_chronological_order(
 ) -> list[FinancialMovement]:
     """Return movements sorted by create_date ascending."""
     return sorted(movements, key=lambda item: item.create_date)
+
+
+# ---------------------------------------------------------------------------
+# Facets & aggregation
+# ---------------------------------------------------------------------------
 
 
 def build_metrics_facets(
@@ -256,12 +156,19 @@ def build_top_categories(
     ]
 
 
+# ---------------------------------------------------------------------------
+# Calculations
+# ---------------------------------------------------------------------------
+
+
 def calculate_net_value(movements: list[FinancialMovement]) -> float:
     """Compute net = total_income - total_outcome."""
     income = sum(
-        item.amount for item in movements if item.operation_type == "income")
+        item.amount for item in movements if item.operation_type == "income"
+    )
     outcome = sum(
-        item.amount for item in movements if item.operation_type == "outcome")
+        item.amount for item in movements if item.operation_type == "outcome"
+    )
     return round(income - outcome, 2)
 
 
@@ -291,7 +198,7 @@ def detect_outcome_alerts(
 
 
 # ---------------------------------------------------------------------------
-# Validation helpers
+# Validation
 # ---------------------------------------------------------------------------
 
 
@@ -311,7 +218,6 @@ def validate_date_range(
 
 def validate_year_month(value: str) -> str | None:
     """Validate a Year-Month string (YYYY-MM). Return error message or None."""
-    import re
     if not re.match(r"^\d{4}-(?:0[1-9]|1[0-2])$", value):
         return f"Invalid year-month format '{value}'. Expected YYYY-MM (e.g. 2025-03)."
     return None

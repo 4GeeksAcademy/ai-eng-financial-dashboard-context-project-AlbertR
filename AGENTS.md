@@ -12,6 +12,18 @@ Agents working on this project **must**:
   `./memory-bank`  
   _(if the directory exists)_
 
+## Verification marks
+
+When documenting or reporting API/product verification anywhere in this project, use these marks consistently for factual claims:
+
+| Mark | Meaning |
+|------|---------|
+| ✅ | Confirmed in a real API response or `openapi.json`. |
+| ❌ | Checked and incorrect: the request/specification says one thing and the API says another. |
+| ❓ | Not confirmed yet. |
+
+Do not present an unverified behavior as fact. Keep source text that is required to remain verbatim (for example, an original PM brief) unchanged; put verification marks next to its assessment instead. The detailed feature-spec convention is documented in `frontend/specs/README.md`.
+
 ## Available Skills
 
 The following skills are available in `.agents/skills/`:

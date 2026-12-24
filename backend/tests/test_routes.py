@@ -1,23 +1,38 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
+import pytest
 
 from app.main import app
-from app._utils import filter_movements_by_date, generate_mock_movements, validate_date_range, validate_year_month
+from app.services import (
+    filter_movements_by_date,
+    validate_date_range,
+    validate_year_month,
+)
+from app.data.mock import generate_mock_movements
 
 
-client = TestClient(app)
+@pytest.fixture
+def client() -> TestClient:
+    """Provide a fresh API client per test."""
+    return TestClient(app)
 
 
-def test_generate_mock_movements_returns_full_year_sorted_data():
-    movements = generate_mock_movements(seed=42)
+@pytest.fixture
+def mock_movements() -> list[object]:
+    """Provide deterministic mock movements (seed=42)."""
+    return generate_mock_movements(seed=42)
+
+
+def test_generate_mock_movements_returns_full_year_sorted_data(mock_movements):
+    movements = mock_movements
 
     assert len(movements) == 360
     assert movements == sorted(movements, key=lambda item: item.create_date)
 
 
-def test_filter_movements_by_date_includes_range_edges():
-    movements = generate_mock_movements(seed=42)
+def test_filter_movements_by_date_includes_range_edges(mock_movements):
+    movements = mock_movements
     target_date = movements[0].create_date
 
     filtered = filter_movements_by_date(movements, target_date, target_date)
@@ -26,14 +41,14 @@ def test_filter_movements_by_date_includes_range_edges():
     assert all(movement.create_date == target_date for movement in filtered)
 
 
-def test_health_endpoint_returns_ok():
+def test_health_endpoint_returns_ok(client):
     response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-def test_metrics_endpoint_respects_date_filters():
+def test_metrics_endpoint_respects_date_filters(client):
     base_response = client.get("/api/metrics")
     assert base_response.status_code == 200
     first_date = base_response.json()[0]["create_date"]
@@ -49,7 +64,7 @@ def test_metrics_endpoint_respects_date_filters():
     assert all(item["create_date"] == first_date for item in payload)
 
 
-def test_b2b_endpoint_only_returns_b2b_records():
+def test_b2b_endpoint_only_returns_b2b_records(client):
     response = client.get("/api/metrics/b2b")
 
     assert response.status_code == 200
@@ -59,7 +74,7 @@ def test_b2b_endpoint_only_returns_b2b_records():
     assert payload == sorted(payload, key=lambda item: item["create_date"])
 
 
-def test_b2c_endpoint_only_returns_b2c_records():
+def test_b2c_endpoint_only_returns_b2c_records(client):
     response = client.get("/api/metrics/b2c")
 
     assert response.status_code == 200
@@ -69,7 +84,7 @@ def test_b2c_endpoint_only_returns_b2c_records():
     assert payload == sorted(payload, key=lambda item: item["create_date"])
 
 
-def test_metrics_endpoint_filters_by_category():
+def test_metrics_endpoint_filters_by_category(client):
     response = client.get("/api/metrics", params={"category": "sales"})
 
     assert response.status_code == 200
@@ -78,7 +93,7 @@ def test_metrics_endpoint_filters_by_category():
     assert all(item["category"] == "sales" for item in payload)
 
 
-def test_metrics_endpoint_filters_by_operation_type():
+def test_metrics_endpoint_filters_by_operation_type(client):
     response = client.get("/api/metrics", params={"operation_type": "income"})
 
     assert response.status_code == 200
@@ -87,7 +102,7 @@ def test_metrics_endpoint_filters_by_operation_type():
     assert all(item["operation_type"] == "income" for item in payload)
 
 
-def test_b2b_endpoint_combines_new_filters():
+def test_b2b_endpoint_combines_new_filters(client):
     response = client.get(
         "/api/metrics/b2b",
         params={"operation_type": "outcome", "category": "suppliers"},
@@ -101,7 +116,7 @@ def test_b2b_endpoint_combines_new_filters():
     assert all(item["category"] == "suppliers" for item in payload)
 
 
-def test_metrics_facets_returns_filter_options_and_date_range():
+def test_metrics_facets_returns_filter_options_and_date_range(client):
     response = client.get("/api/metrics/facets")
 
     assert response.status_code == 200
@@ -118,7 +133,7 @@ def test_metrics_facets_returns_filter_options_and_date_range():
     assert payload["min_date"] <= payload["max_date"]
 
 
-def test_metrics_summary_by_month_returns_balances():
+def test_metrics_summary_by_month_returns_balances(client):
     response = client.get("/api/metrics/summary", params={"group_by": "month"})
 
     assert response.status_code == 200
@@ -130,7 +145,7 @@ def test_metrics_summary_by_month_returns_balances():
     assert all(item["outcome"] >= 0 for item in payload)
 
 
-def test_metrics_summary_by_week_honors_business_type_filter():
+def test_metrics_summary_by_week_honors_business_type_filter(client):
     response = client.get(
         "/api/metrics/summary",
         params={"group_by": "week", "business_type": "B2C"},
@@ -141,7 +156,7 @@ def test_metrics_summary_by_week_honors_business_type_filter():
     assert payload
 
 
-def test_top_categories_returns_limited_sorted_categories():
+def test_top_categories_returns_limited_sorted_categories(client):
     response = client.get(
         "/api/metrics/categories/top",
         params={"operation_type": "outcome", "limit": 3},
@@ -154,7 +169,7 @@ def test_top_categories_returns_limited_sorted_categories():
     assert all(item["operation_type"] == "outcome" for item in payload)
 
 
-def test_metrics_comparison_returns_delta_fields():
+def test_metrics_comparison_returns_delta_fields(client):
     response = client.get(
         "/api/metrics/comparison",
         params={"start_date": "2025-03-01", "end_date": "2025-03-31"},
@@ -170,7 +185,7 @@ def test_metrics_comparison_returns_delta_fields():
     }
 
 
-def test_metrics_alerts_returns_anomaly_candidates():
+def test_metrics_alerts_returns_anomaly_candidates(client):
     response = client.get(
         "/api/metrics/alerts",
         params={"threshold": 0.2, "group_by": "month"},
@@ -189,64 +204,59 @@ def test_metrics_alerts_returns_anomaly_candidates():
         }
 
 
+
+
 # ---------------------------------------------------------------------------
 # Validation tests
 # ---------------------------------------------------------------------------
 
 
-def test_validate_date_range_rejects_invalid_order():
-    error = validate_date_range(
-        date(2025, 6, 1),   # start after end
-        date(2025, 3, 1),
-    )
+@pytest.mark.parametrize("start_d, end_d", [
+    (date(2025, 6, 1), date(2025, 3, 1)),   # start after end
+    (date(2026, 1, 1), date(2024, 12, 31)),  # different year, inverted
+])
+def test_validate_date_range_rejects_invalid_order(start_d, end_d):
+    error = validate_date_range(start_d, end_d)
     assert error is not None
     assert "start_date" in error and "end_date" in error
 
 
-def test_validate_date_range_accepts_none():
-    assert validate_date_range(None, None) is None
-    assert validate_date_range(date(2025, 1, 1), None) is None
-    assert validate_date_range(None, date(2025, 12, 31)) is None
+@pytest.mark.parametrize("start_d, end_d", [
+    (None, None),
+    (date(2025, 1, 1), None),
+    (None, date(2025, 12, 31)),
+])
+def test_validate_date_range_accepts_none(start_d, end_d):
+    assert validate_date_range(start_d, end_d) is None
 
 
-def test_validate_date_range_accepts_valid_order():
-    assert validate_date_range(
-        date(2025, 1, 1),
-        date(2025, 12, 31),
-    ) is None
+@pytest.mark.parametrize("start_d, end_d", [
+    (date(2025, 1, 1), date(2025, 12, 31)),
+    (date(2025, 6, 15), date(2025, 6, 15)),  # same day
+])
+def test_validate_date_range_accepts_valid(start_d, end_d):
+    assert validate_date_range(start_d, end_d) is None
 
 
-def test_validate_date_range_accepts_same_day():
-    assert validate_date_range(
-        date(2025, 6, 15),
-        date(2025, 6, 15),
-    ) is None
+@pytest.mark.parametrize("value", [
+    "2025-01", "2024-12", "2026-03",
+])
+def test_validate_year_month_accepts_valid(value):
+    assert validate_year_month(value) is None
 
 
-def test_validate_year_month_accepts_valid():
-    assert validate_year_month("2025-01") is None
-    assert validate_year_month("2024-12") is None
-    assert validate_year_month("2026-03") is None
+@pytest.mark.parametrize("value", [
+    "2025-13", "2025-00", "2025-1", "20251", "abc", "", "2025 01",
+])
+def test_validate_year_month_rejects_invalid(value):
+    error = validate_year_month(value)
+    assert error is not None, f"Expected error for '{value}'"
 
 
-def test_validate_year_month_rejects_invalid():
-    for bad in ["2025-13", "2025-00", "2025-1", "20251", "abc", "", "2025 01"]:
-        error = validate_year_month(bad)
-        assert error is not None, f"Expected error for '{bad}'"
-
-
-def test_metrics_endpoint_returns_422_for_invalid_date_range():
+@pytest.mark.parametrize("endpoint", ["/api/metrics", "/api/metrics/comparison"])
+def test_endpoint_returns_422_for_invalid_date_range(client, endpoint):
     response = client.get(
-        "/api/metrics",
-        params={"start_date": "2025-06-01", "end_date": "2025-03-01"},
-    )
-    assert response.status_code == 422
-    assert "start_date" in response.json()["detail"].lower()
-
-
-def test_comparison_endpoint_returns_422_for_invalid_date_range():
-    response = client.get(
-        "/api/metrics/comparison",
+        endpoint,
         params={"start_date": "2025-06-01", "end_date": "2025-03-01"},
     )
     assert response.status_code == 422
